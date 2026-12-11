@@ -24,6 +24,9 @@ test.cmd lint    ademas el lint (lo mismo que mira el CI)
 ```
 
 - Los tests viven en `tests/` (Vitest): dominio puro, servicios y sync.
+  Los de `tests/db/` usan SQLite REAL en memoria (`tests/helpers/real-db.ts`)
+  con las migraciones y las FK activadas: ahi se ven los fallos de claves
+  ajenas y de backup que el motor en memoria no detecta.
 - El CI (`.github/workflows/check.yml`) pasa typecheck, tests y lint en cada
   push. Si se pone en rojo, no se puede publicar.
 - El lint tiene ~40 avisos de las reglas nuevas del React Compiler
@@ -95,7 +98,9 @@ Plan de mejoras de diciembre de 2026, por fases:
 
 Bug conocido: la cuenta remunerada puede duplicar aportaciones periodicas.
 `generatePeriodicContributions` deduplica por regla y no por inversion y
-periodo.
+periodo: si hay DOS reglas activas para la misma inversion, cada una genera
+su aportacion (lo reproduce `tests/db/anomalies.real.test.ts`). El detector
+de anomalias avisa al abrir la app y lo detalla en Ajustes > Salud.
 
 ## 7. Lanzadores
 
