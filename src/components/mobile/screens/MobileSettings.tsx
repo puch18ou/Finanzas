@@ -5,6 +5,7 @@ import { LogOut, Sun, Moon, Monitor, Eye, EyeOff } from "lucide-react";
 import { MobileScreen } from "../MobileScreen";
 import { SyncCard } from "@/components/sync/SyncCard";
 import { BackupCard } from "@/components/papelera/BackupCard";
+import { HealthCard } from "@/components/ajustes/HealthCard";
 import { useAuth } from "@/contexts/AuthProvider";
 import { useGlobalTheme, type ThemeValue } from "@/contexts/GlobalThemeProvider";
 import { usePrivacy } from "@/contexts/PrivacyProvider";
@@ -35,6 +36,8 @@ export function MobileSettings() {
       <SyncCard />
 
       <BackupCard />
+
+      <HealthCard />
 
       <Card>
         <CardHeader className="pb-2">

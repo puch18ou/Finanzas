@@ -22,6 +22,7 @@ import { formatMoney } from "@/lib/utils/money";
 import { buildRatesMap, convert } from "@/lib/domain/currency";
 import { costeReal, sumRefundsInCurrency } from "@/lib/domain/refunds";
 import { normalizeConcepto } from "@/lib/domain/category-suggest";
+import { parseTags } from "@/lib/domain/tags";
 import { Card, CardContent } from "@/components/ui/card";
 import { Money } from "@/components/ui/money";
 import { Button } from "@/components/ui/button";
@@ -256,6 +257,20 @@ export function MobileMovements() {
                         })}
                         {cat ? ` · ${cat}` : ""}
                       </p>
+                      {m.etiquetas && (
+                        // Etiquetas en una sola linea (las que quepan), como
+                        // chips pequenos; la lista no crece de alto.
+                        <div className="mt-0.5 flex gap-1 overflow-hidden">
+                          {parseTags(m.etiquetas).map((t) => (
+                            <span
+                              key={t}
+                              className="shrink-0 rounded bg-secondary px-1.5 text-[10px] leading-4 text-secondary-foreground"
+                            >
+                              {t}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
                     <div className="shrink-0 text-right">
                       <span className={`text-sm font-semibold ${movKindColor(kind)}`}>

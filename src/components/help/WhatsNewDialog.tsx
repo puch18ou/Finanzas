@@ -39,6 +39,17 @@ export function WhatsNewDialog() {
       return;
     }
     if (lastSeen === LATEST_VERSION) return; // nada nuevo
+    // Primera vez en este equipo (instalacion nueva): no hay "novedades" que
+    // contar, solo marcamos la version. Asi no se cruza con la guia de
+    // bienvenida, que arranca sola en una instalacion vacia.
+    if (lastSeen === null) {
+      try {
+        window.localStorage.setItem(KEY, LATEST_VERSION);
+      } catch {
+        // ignorar
+      }
+      return;
+    }
 
     const nuevas = entriesNewerThan(lastSeen);
     // Marcamos como vista para no repetir en el proximo arranque.

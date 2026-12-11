@@ -10,6 +10,7 @@
 
 import { useEffect, useMemo } from "react";
 import { useForm, Controller } from "react-hook-form";
+import { useCategorySuggestion } from "@/hooks/useCategorySuggestion";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Plus } from "lucide-react";
@@ -74,6 +75,8 @@ export function QuickExpenseDialog({ open, onOpenChange }: Props) {
     handleSubmit,
     control,
     reset,
+    getValues,
+    setValue,
     formState: { errors },
   } = useForm<QuickGastoData>({
     resolver: zodResolver(quickGastoSchema),
@@ -99,6 +102,20 @@ export function QuickExpenseDialog({ open, onOpenChange }: Props) {
       });
     }
   }, [open, settings, todayStr, reset]);
+
+  // Categorizacion automatica (como en el formulario completo): al salir del
+  // concepto, si aun no hay categoria, propone la mas usada para conceptos
+  // parecidos. No pisa una categoria ya elegida.
+  const suggest = useCategorySuggestion();
+  const conceptoReg = register("concepto");
+  const aplicarSugerenciaCategoria = () => {
+    const concepto = getValues("concepto");
+    if (!concepto?.trim() || getValues("categoriaId")) return;
+    const cat = suggest(concepto);
+    if (cat && categories.some((c) => c.id === cat)) {
+      setValue("categoriaId", cat, { shouldValidate: true, shouldDirty: true });
+    }
+  };
 
   const onSubmit = handleSubmit(async (data) => {
     const fecha = new Date(data.fecha + "T12:00:00Z");
@@ -169,7 +186,11 @@ export function QuickExpenseDialog({ open, onOpenChange }: Props) {
             <Label htmlFor="q-concepto">Concepto</Label>
             <Input
               id="q-concepto"
-              {...register("concepto")}
+              {...conceptoReg}
+              onBlur={(e) => {
+                conceptoReg.onBlur(e);
+                aplicarSugerenciaCategoria();
+              }}
               autoFocus
               placeholder="Cafe, gasolina..."
             />
