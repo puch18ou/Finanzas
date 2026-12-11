@@ -10,6 +10,11 @@ on:
   schedule:
     - cron: "0 1 * * 1" # lunes 01:00 UTC = 09:00 en Singapur
   workflow_dispatch:
+    inputs:
+      forzar_fallo:
+        description: "Forzar un fallo para probar que se abre el issue"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -28,7 +33,12 @@ jobs:
       - run: npm ci
       - name: Tests contra las fuentes reales
         id: live
-        run: npm run test:live 2>&1 | tee live.log
+        shell: bash
+        env:
+          FORZAR_FALLO: ${{ inputs.forzar_fallo && '1' || '' }}
+        run: |
+          set -o pipefail
+          npm run test:live 2>&1 | tee live.log
         continue-on-error: true
       - name: Abrir o actualizar issue si algo falla
         if: steps.live.outcome == 'failure'

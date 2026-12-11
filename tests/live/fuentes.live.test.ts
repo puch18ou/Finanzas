@@ -67,3 +67,10 @@ describe("Yahoo Finance (cotizaciones)", () => {
     expect(q.precio).toBeLessThan(1000);
   });
 });
+
+// Solo para probar el aviso del workflow (input forzar_fallo).
+describe.runIf(process.env.FORZAR_FALLO === "1")("prueba del aviso", () => {
+  it("fallo forzado a proposito", () => {
+    expect("fuente rota").toBe("fuente sana");
+  });
+});
