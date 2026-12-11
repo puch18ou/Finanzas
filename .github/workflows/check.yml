@@ -21,6 +21,8 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      - name: Versiones de Tauri (npm = Rust)
+        run: node scripts/check-tauri-versions.mjs
       - name: Typecheck
         run: npm run typecheck
       - name: Tests

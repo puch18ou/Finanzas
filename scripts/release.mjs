@@ -189,6 +189,12 @@ if (dry) {
 }
 
 // ---------------------------------------------------------------- typecheck + tests + lint
+{
+  console.log("");
+  info("Versiones de Tauri (npm = Rust)...");
+  const r = spawnSync("node", ["scripts/check-tauri-versions.mjs"], { stdio: "inherit" });
+  if (r.status !== 0) fallo("versiones de Tauri desiguales: tauri build fallaria en el CI.");
+}
 for (const [nombre, script] of [
   ["Typecheck", "typecheck"],
   ["Tests", "test"],
