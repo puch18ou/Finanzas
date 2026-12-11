@@ -109,9 +109,24 @@ function isMissingTableError(err: unknown): boolean {
   return msg.includes("no such table");
 }
 
+/**
+ * Lo minimo que necesitan las migraciones de una conexion: la API del plugin
+ * SQL de Tauri. Los tests le pasan un SQLite real en memoria (@libsql/client)
+ * con esta misma forma (ver tests/helpers/real-db.ts).
+ */
+export type MigrationDb = {
+  execute(query: string, bindValues?: unknown[]): Promise<unknown>;
+  select<T>(query: string, bindValues?: unknown[]): Promise<T>;
+};
+
 export async function runMigrations(): Promise<string[]> {
   await getDb();
   const db = await getRawDb();
+  return applyMigrations(db);
+}
+
+/** Aplica las migraciones pendientes sobre `db`. Idempotente. */
+export async function applyMigrations(db: MigrationDb): Promise<string[]> {
 
   await db.execute(`
     CREATE TABLE IF NOT EXISTS _migrations (

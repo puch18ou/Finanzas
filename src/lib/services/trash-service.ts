@@ -255,6 +255,12 @@ export class TrashService {
       .update(investmentContributions)
       .set({ cuentaOrigenId: null })
       .where(inArray(investmentContributions.cuentaOrigenId, ids));
+    // Inversion viva asociada a la cuenta (lo detecto el test con SQLite real:
+    // sin esto, vaciar la papelera fallaba por FK; la sync ya lo hacia).
+    await this.db
+      .update(investments)
+      .set({ cuentaId: null })
+      .where(inArray(investments.cuentaId, ids));
     await this.db
       .update(otherDebts)
       .set({ cuentaPagoId: null })
