@@ -35,6 +35,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { MarketAutoRefresh } from "@/components/fx/MarketAutoRefresh";
 import { PatrimonioSnapshotTaker } from "@/components/patrimonio/PatrimonioSnapshotTaker";
 import { AutoBackupRunner } from "@/components/backup/AutoBackupRunner";
+import { AnomalyRunner } from "@/components/ajustes/AnomalyRunner";
 import { SyncServerHandler } from "@/components/sync/SyncServerHandler";
 import { AutoSync } from "@/components/sync/AutoSync";
 import { UpdateChecker } from "@/components/system/UpdateChecker";
@@ -84,6 +85,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
         <MarketAutoRefresh />
         <PatrimonioSnapshotTaker />
         <AutoBackupRunner />
+        <AnomalyRunner />
         <SyncServerHandler />
         <AutoSync />
         <UpdateChecker />

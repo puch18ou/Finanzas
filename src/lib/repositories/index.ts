@@ -29,6 +29,7 @@ import { MortgageDebtSyncService } from "@/lib/services/mortgage-debt-sync-servi
 import { InvestmentContributionService } from "@/lib/services/investment-contribution-service";
 import { InvestmentInterestService } from "@/lib/services/investment-interest-service";
 import { UsageService } from "@/lib/services/usage-service";
+import { AnomalyService } from "@/lib/services/anomaly-service";
 
 export interface Repositories {
   settings: SettingsRepository;
@@ -54,6 +55,7 @@ export interface Repositories {
   investmentContributionService: InvestmentContributionService;
   investmentInterestService: InvestmentInterestService;
   usage: UsageService;
+  anomalies: AnomalyService;
 }
 
 export function createRepositories(db: DrizzleDb): Repositories {
@@ -89,6 +91,7 @@ export function createRepositories(db: DrizzleDb): Repositories {
     investmentContributionService: new InvestmentContributionService(db),
     investmentInterestService: new InvestmentInterestService(db),
     usage: new UsageService(db),
+    anomalies: new AnomalyService(db),
   };
 }
 

@@ -4,7 +4,8 @@
  * src/components/ajustes/HealthCard.tsx
  *
  * Tarjeta de SALUD de los datos automaticos: hace cuanto se actualizaron las
- * cotizaciones, los tipos de cambio y la ultima sincronizacion. Los proveedores
+ * cotizaciones, los tipos de cambio, la ultima sincronizacion y la ultima
+ * copia externa, mas los avisos del detector de anomalias (AnomalyService). Los proveedores
  * externos (Yahoo, BCE) fallan en silencio; esto lo hace visible de un vistazo.
  */
 
@@ -28,6 +29,7 @@ import {
 } from "@/lib/utils/health-log";
 import { cn } from "@/lib/utils/cn";
 import { useExternalBackup } from "@/hooks/useExternalBackup";
+import { useAnomalies } from "@/hooks/useAnomalies";
 
 const DOT: Record<StalenessLevel, string> = {
   fresh: "bg-emerald-500",
@@ -49,6 +51,7 @@ export function HealthCard() {
   const { data: currencies = [] } = useCurrencies();
   const repos = useRepos();
   const externa = useExternalBackup();
+  const { data: anomalias } = useAnomalies();
 
   const { data: syncStates = [] } = useQuery({
     queryKey: ["syncState", "health"],
@@ -104,8 +107,10 @@ export function HealthCard() {
           Salud de los datos
         </CardTitle>
         <CardDescription>
-          Cuando se actualizaron por ultima vez los datos automaticos. Si algo
-          esta viejo (ambar/rojo), usa el boton de actualizar correspondiente.
+          Cuando se actualizaron por ultima vez los datos automaticos y si hay
+          datos incoherentes (aportaciones duplicadas, referencias rotas...).
+          Si algo esta viejo (ambar/rojo), usa el boton de actualizar
+          correspondiente.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-1">
@@ -140,6 +145,44 @@ export function HealthCard() {
             warnDays={3}
             staleDays={8}
           />
+        )}
+
+        {anomalias && (
+          <div className="flex items-center justify-between py-1.5 text-sm">
+            <span className="text-muted-foreground">Coherencia de los datos</span>
+            <span className="flex items-center gap-2">
+              <span
+                className={cn(
+                  "h-2 w-2 rounded-full",
+                  anomalias.length === 0 ? DOT.fresh : DOT.warn,
+                )}
+              />
+              <span>
+                {anomalias.length === 0
+                  ? "Sin problemas"
+                  : `${anomalias.length} aviso(s)`}
+              </span>
+            </span>
+          </div>
+        )}
+        {anomalias && anomalias.length > 0 && (
+          <div className="mt-1 space-y-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-2.5">
+            {anomalias.map((a) => (
+              <div key={a.kind} className="text-xs">
+                <div className="font-medium text-amber-700 dark:text-amber-400">
+                  {a.titulo}
+                </div>
+                <ul className="mt-0.5 list-disc space-y-0.5 pl-4 text-muted-foreground">
+                  {a.detalles.slice(0, 8).map((d, i) => (
+                    <li key={i}>{d}</li>
+                  ))}
+                  {a.detalles.length > 8 && (
+                    <li>y {a.detalles.length - 8} mas…</li>
+                  )}
+                </ul>
+              </div>
+            ))}
+          </div>
         )}
 
         {errores.length > 0 && (

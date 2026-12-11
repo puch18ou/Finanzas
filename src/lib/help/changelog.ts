@@ -26,6 +26,8 @@ export const CHANGELOG: ChangelogEntry[] = [
     fecha: "2026-12",
     cambios: [
       "Copia de seguridad externa (PC): en Ajustes > Copias automáticas puedes elegir una carpeta de OneDrive o Google Drive. Cada día se deja ahí también la copia, así tienes una fuera del equipo. En Salud de los datos verás cuándo se hizo la última.",
+      "Detector de problemas en los datos: al abrir la app se comprueba si hay aportaciones duplicadas, varias aportaciones periódicas activas para la misma inversión, movimientos con una cuenta borrada o referencias rotas. Si encuentra algo, avisa y lo detalla en Ajustes > Salud de los datos.",
+      "Arreglo: vaciar la papelera ya no falla si una inversión seguía asociada a una cuenta borrada.",
       "Publicación más segura: cada versión pasa antes las comprobaciones automáticas (tipos, tests y lint) y al final se verifica que incluye el instalador del PC y el APK del móvil.",
     ],
   },
