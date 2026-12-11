@@ -16,6 +16,8 @@ export default defineConfig({
     environment: "node",
     globals: true,
     include: ["tests/**/*.test.ts"],
+    // Los de tests/live van contra internet: solo con npm run test:live.
+    exclude: ["tests/live/**", "node_modules/**"],
   },
   resolve: {
     alias: {

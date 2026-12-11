@@ -1,0 +1,56 @@
+name: Fuentes de precios
+
+# Una vez por semana comprueba que las fuentes externas siguen respondiendo
+# como la app espera: Financial Times (VL de fondos por ISIN, es scraping y se
+# rompe si cambian la pagina), Frankfurter (tipos de cambio) y Yahoo
+# (cotizaciones). Si algo falla, abre un issue (o comenta en el abierto) para
+# enterarse antes de ver precios viejos en la app.
+
+on:
+  schedule:
+    - cron: "0 1 * * 1" # lunes 01:00 UTC = 09:00 en Singapur
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Tests contra las fuentes reales
+        id: live
+        run: npm run test:live 2>&1 | tee live.log
+        continue-on-error: true
+      - name: Abrir o actualizar issue si algo falla
+        if: steps.live.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "La comprobacion semanal de las fuentes de precios ha fallado."
+            echo
+            echo "Ejecucion: $RUN_URL"
+            echo
+            echo '```'
+            grep -E "FAIL|×|Error|expected|AssertionError" live.log | head -40
+            echo '```'
+          } > cuerpo.md
+          TITULO="Fuentes de precios: fallo en la comprobacion semanal"
+          NUM=$(gh issue list --state open --search "in:title \"$TITULO\"" --json number -q '.[0].number')
+          if [ -n "$NUM" ]; then
+            gh issue comment "$NUM" --body-file cuerpo.md
+          else
+            gh issue create --title "$TITULO" --body-file cuerpo.md
+          fi
+          exit 1

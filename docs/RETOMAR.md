@@ -21,6 +21,7 @@ dev.cmd web      solo el frontend en http://localhost:3000, sin Tauri
 ```
 test.cmd         typecheck + tests
 test.cmd lint    ademas el lint (lo mismo que mira el CI)
+test.cmd live    ademas comprueba las fuentes reales de precios (internet)
 ```
 
 - Los tests viven en `tests/` (Vitest): dominio puro, servicios y sync.
@@ -29,6 +30,10 @@ test.cmd lint    ademas el lint (lo mismo que mira el CI)
   ajenas y de backup que el motor en memoria no detecta.
 - El CI (`.github/workflows/check.yml`) pasa typecheck, tests y lint en cada
   push. Si se pone en rojo, no se puede publicar.
+- Fuentes externas: `.github/workflows/sources.yml` lanza cada lunes los
+  tests de `tests/live/` (FT, Frankfurter y Yahoo, con las funciones reales
+  de la app). Si algo falla, abre un issue en GitHub. FT es scraping: es lo
+  que antes se rompe.
 - El lint tiene ~40 avisos de las reglas nuevas del React Compiler
   (setState dentro de efectos, etc.). Son avisos, no errores: se pueden ir
   limpiando poco a poco.
