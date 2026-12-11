@@ -53,7 +53,9 @@ jobs:
             echo "Ejecucion: $RUN_URL"
             echo
             echo '```'
-            grep -E "FAIL|×|Error|expected|AssertionError" live.log | head -40
+            # Sin colores de consola ni lineas internas de GitHub, sin repetir.
+            sed -E 's/\x1b\[[0-9;]*m//g' live.log | grep -v '^::' \
+              | grep -E "FAIL|×|Error|expected|AssertionError" | awk '!visto[$0]++' | head -40
             echo '```'
           } > cuerpo.md
           TITULO="Fuentes de precios: fallo en la comprobacion semanal"
