@@ -587,6 +587,13 @@ const TOURS: Record<string, TourStep[]> = {
       content:
         "Si el saldo real de la cuenta no coincide con el calculado, este botón crea un ajuste para cuadrarlo con lo que dice el banco.",
     },
+    {
+      target: '[data-tour="cuentas-cierre"]',
+      title: "Cierre de mes",
+      content:
+        "Concilia todas las cuentas de una vez: escribe el saldo que marca el banco en cada una y se crean los ajustes de las que no cuadren.",
+      placement: "bottom",
+    },
   ],
 };
 

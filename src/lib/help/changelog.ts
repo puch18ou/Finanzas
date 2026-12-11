@@ -25,6 +25,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "0.1.35",
     fecha: "2026-12",
     cambios: [
+      "Cierre de mes (PC): en Cuentas, el botón «Cierre de mes» muestra todas las cuentas con su saldo en la app. Escribe el saldo que marca el banco y «Crear ajustes» cuadra de una vez las que no coincidan.",
       "Copia de seguridad externa (PC): en Ajustes > Copias automáticas puedes elegir una carpeta de OneDrive o Google Drive. Cada día se deja ahí también la copia, así tienes una fuera del equipo. En Salud de los datos verás cuándo se hizo la última.",
       "Detector de problemas en los datos: al abrir la app se comprueba si hay aportaciones duplicadas, varias aportaciones periódicas activas para la misma inversión, movimientos con una cuenta borrada o referencias rotas. Si encuentra algo, avisa y lo detalla en Ajustes > Salud de los datos.",
       "Arreglo: vaciar la papelera ya no falla si una inversión seguía asociada a una cuenta borrada.",

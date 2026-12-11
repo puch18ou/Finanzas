@@ -18,6 +18,7 @@ import {
   Scale,
   Archive,
   ArchiveRestore,
+  CalendarCheck,
 } from "lucide-react";
 import {
   useAccounts,
@@ -28,6 +29,14 @@ import { useMovements } from "@/hooks/useMovements";
 import { useSettings, useCurrencies } from "@/hooks/useSettings";
 import { AccountFormDialog } from "@/components/forms/AccountFormDialog";
 import { ReconcileAccountDialog } from "@/components/forms/ReconcileAccountDialog";
+import {
+  MonthCloseDialog,
+  type MonthCloseEntry,
+} from "@/components/forms/MonthCloseDialog";
+import { buildReconcileAdjustment } from "@/lib/domain/reconcile";
+import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
+import { useRepos } from "@/contexts/DatabaseProvider";
 import { DeleteConfirmation } from "@/components/crud/DeleteConfirmation";
 import { normalizeDateToUTCNoon } from "@/lib/utils/dates";
 import { Button } from "@/components/ui/button";
@@ -89,6 +98,10 @@ export default function CuentasPage() {
   const [editing, setEditing] = useState<Account | null>(null);
   const [toDelete, setToDelete] = useState<Account | null>(null);
   const [toReconcile, setToReconcile] = useState<Account | null>(null);
+  const [cierreOpen, setCierreOpen] = useState(false);
+  const [cerrando, setCerrando] = useState(false);
+  const repos = useRepos();
+  const qc = useQueryClient();
   const [demoPrefill, setDemoPrefill] = useState<Partial<AccountFormData> | null>(
     null,
   );
@@ -118,31 +131,57 @@ export default function CuentasPage() {
   // saldo real introducido y el calculado.
   const handleReconcile = async (saldoReal: number) => {
     if (!toReconcile) return;
-    const actual = saldoDe(toReconcile);
-    const diff = Math.round((saldoReal - actual) * 100) / 100;
-    if (diff === 0) {
-      setToReconcile(null);
-      return;
-    }
-    const fecha = normalizeDateToUTCNoon(new Date());
-    await createMovement({
-      tipo: "ajuste",
-      fecha,
-      concepto: "Conciliacion de saldo",
-      importe: Math.abs(diff),
-      moneda: toReconcile.moneda,
-      cuentaOrigenId: diff < 0 ? toReconcile.id : null,
-      cuentaDestinoId: diff > 0 ? toReconcile.id : null,
-      categoriaId: null,
-      categoriaTexto: "Ajuste",
-      mes: fecha.getUTCMonth() + 1,
-      anio: fecha.getUTCFullYear(),
-      notas: `Ajuste por conciliacion (saldo real ${saldoReal} ${toReconcile.moneda})`,
-      esAutomatico: false,
-      origenAutomatico: null,
-      origenAutomaticoId: null,
+    const ajuste = buildReconcileAdjustment({
+      cuenta: toReconcile,
+      saldoActual: saldoDe(toReconcile),
+      saldoReal,
+      fecha: normalizeDateToUTCNoon(new Date()),
     });
+    if (ajuste) await createMovement(ajuste);
     setToReconcile(null);
+  };
+
+  // Cierre de mes: un ajuste por cada cuenta con diferencia. Uno a uno, con el
+  // repositorio directamente (un solo aviso al final, no uno por ajuste); si
+  // alguno falla, los anteriores ya quedan creados y se avisa de cual fallo.
+  const handleMonthClose = async (entries: MonthCloseEntry[]) => {
+    const fecha = normalizeDateToUTCNoon(new Date());
+    let creados = 0;
+    setCerrando(true);
+    try {
+      creados = await crearAjustesCierre(entries, fecha);
+    } finally {
+      setCerrando(false);
+      qc.invalidateQueries({ queryKey: ["movements"] });
+    }
+    if (creados < 0) return;
+    toast.success(`Cierre de mes: ${creados} ajuste(s) creados`);
+    setCierreOpen(false);
+  };
+
+  /** Devuelve los ajustes creados, o -1 si alguno fallo (ya avisado). */
+  const crearAjustesCierre = async (entries: MonthCloseEntry[], fecha: Date) => {
+    let creados = 0;
+    for (const e of entries) {
+      const ajuste = buildReconcileAdjustment({
+        cuenta: e.account,
+        saldoActual: e.saldoActual,
+        saldoReal: e.saldoReal,
+        fecha,
+        concepto: "Cierre de mes",
+      });
+      if (!ajuste) continue;
+      try {
+        await repos.movements.create(ajuste);
+        creados++;
+      } catch (err) {
+        toast.error(
+          `No se pudo crear el ajuste de ${e.account.alias} (${creados} creados antes): ${err instanceof Error ? err.message : "error"}`,
+        );
+        return -1;
+      }
+    }
+    return creados;
   };
 
   // Total en moneda vista, solo de cuentas ACTIVAS.
@@ -167,16 +206,27 @@ export default function CuentasPage() {
             convertidos a {viewCurrency}.
           </p>
         </div>
-        <Button
-          data-tour="cuentas-nueva"
-          onClick={() => {
-            setEditing(null);
-            setFormOpen(true);
-          }}
-        >
-          <Plus className="mr-2 h-4 w-4" />
-          Anadir cuenta
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            data-tour="cuentas-cierre"
+            onClick={() => setCierreOpen(true)}
+            disabled={!accounts.some((a) => a.activa)}
+          >
+            <CalendarCheck className="mr-2 h-4 w-4" />
+            Cierre de mes
+          </Button>
+          <Button
+            data-tour="cuentas-nueva"
+            onClick={() => {
+              setEditing(null);
+              setFormOpen(true);
+            }}
+          >
+            <Plus className="mr-2 h-4 w-4" />
+            Anadir cuenta
+          </Button>
+        </div>
       </header>
 
       <Card>
@@ -373,6 +423,16 @@ export default function CuentasPage() {
         }}
       />
 
+      <MonthCloseDialog
+        // key: al abrir, el formulario arranca en blanco (sin efecto de reset).
+        key={cierreOpen ? "cierre-abierto" : "cierre-cerrado"}
+        open={cierreOpen}
+        onOpenChange={setCierreOpen}
+        accounts={accounts.filter((a) => a.activa)}
+        saldoDe={saldoDe}
+        loading={cerrando}
+        onConfirm={handleMonthClose}
+      />
       <ReconcileAccountDialog
         open={!!toReconcile}
         onOpenChange={(v) => !v && setToReconcile(null)}
