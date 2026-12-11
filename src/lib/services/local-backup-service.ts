@@ -69,6 +69,17 @@ function fileNameForDay(dayKey: string): string {
   return `${PREFIX}${dayKey}${SUFFIX}`;
 }
 
+/** Nombre del fichero de copia de HOY (finanzas-AAAA-MM-DD.json.gz). */
+export function todayBackupName(): string {
+  return fileNameForDay(todayKey());
+}
+
+/** Exporta todos los datos y los comprime (.json.gz) listos para guardar. */
+export async function buildBackupBytes(backup: BackupService): Promise<Uint8Array> {
+  const data = await backup.exportAll();
+  return gzip(JSON.stringify(data));
+}
+
 function pathFor(userId: string, name: string): string {
   return `${backupDir(userId)}/${name}`;
 }
@@ -143,8 +154,7 @@ export async function createDailyBackup(
 ): Promise<string | null> {
   if (!isTauriRuntime()) return null;
   await mkdir(backupDir(userId), { ...FS, recursive: true });
-  const data = await backup.exportAll();
-  const bytes = await gzip(JSON.stringify(data));
+  const bytes = await buildBackupBytes(backup);
   const name = fileNameForDay(todayKey());
   await writeFile(pathFor(userId, name), bytes, FS);
   await rotate(userId, KEEP_BACKUPS);

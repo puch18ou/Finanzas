@@ -5,7 +5,8 @@
  *
  * Al abrir la app (una vez por sesion) crea la copia de seguridad del dia si
  * aun no existe. Best-effort y silencioso. Rotacion y compresion las maneja
- * local-backup-service. No pinta nada. Se monta dentro de DatabaseReady.
+ * local-backup-service. Si hay carpeta externa configurada (PC), deja ahi
+ * tambien la copia del dia. No pinta nada. Se monta dentro de DatabaseReady.
  */
 
 import { useEffect, useRef } from "react";
@@ -16,6 +17,9 @@ import {
   todayBackupExists,
   isTauriRuntime,
 } from "@/lib/services/local-backup-service";
+import { ensureExternalBackupToday } from "@/lib/services/external-backup-service";
+import { recordHealthError, clearHealthError } from "@/lib/utils/health-log";
+import { useQueryClient } from "@tanstack/react-query";
 
 export function AutoBackupRunner() {
   const repos = useRepos();
@@ -24,6 +28,7 @@ export function AutoBackupRunner() {
   // diaria guarde datos de ejemplo en lugar de los reales.
   const { demoActive } = useDbControl();
   const lanzado = useRef(false);
+  const qc = useQueryClient();
 
   useEffect(() => {
     if (lanzado.current) return;
@@ -36,13 +41,25 @@ export function AutoBackupRunner() {
     (async () => {
       try {
         // Una copia por dia y POR USUARIO: si ya existe la de hoy, no re-exportamos.
-        if (await todayBackupExists(userId)) return;
-        await createDailyBackup(repos.backup, userId);
+        if (!(await todayBackupExists(userId))) {
+          await createDailyBackup(repos.backup, userId);
+        }
       } catch (e) {
         console.error("[backup] no se pudo crear la copia diaria", e);
       }
+      // Copia en la carpeta EXTERNA (OneDrive/Drive), si esta configurada en
+      // este PC. Si falla (carpeta desconectada...), se ve en Salud.
+      try {
+        if (await ensureExternalBackupToday(repos.backup, userId)) {
+          qc.invalidateQueries({ queryKey: ["externalBackup"] });
+        }
+        clearHealthError("externalBackup");
+      } catch (e) {
+        console.error("[backup] no se pudo crear la copia externa", e);
+        recordHealthError("externalBackup", e);
+      }
     })();
-  }, [repos, user, demoActive]);
+  }, [repos, user, demoActive, qc]);
 
   return null;
 }

@@ -9,8 +9,17 @@
  */
 
 import { useState } from "react";
-import { HardDriveDownload, RotateCcw, Trash2, AlertTriangle } from "lucide-react";
+import {
+  HardDriveDownload,
+  RotateCcw,
+  Trash2,
+  AlertTriangle,
+  CloudUpload,
+  FolderOpen,
+} from "lucide-react";
 import { useLocalBackups } from "@/hooks/useLocalBackups";
+import { useExternalBackup } from "@/hooks/useExternalBackup";
+import { timeAgo } from "@/lib/utils/staleness";
 import { KEEP_BACKUPS } from "@/lib/services/local-backup-service";
 import {
   Card,
@@ -121,6 +130,8 @@ export function LocalBackupsCard() {
             ))}
           </ul>
         )}
+
+        <ExternalBackupSection />
       </CardContent>
 
       <AlertDialog
@@ -153,6 +164,77 @@ export function LocalBackupsCard() {
         </AlertDialogContent>
       </AlertDialog>
     </Card>
+  );
+}
+
+/**
+ * Copia en carpeta EXTERNA (solo PC): elegir una carpeta de OneDrive o Google
+ * Drive Desktop para que la copia del dia salga tambien fuera del equipo.
+ */
+function ExternalBackupSection() {
+  const {
+    supported,
+    dir,
+    latest,
+    error,
+    chooseDir,
+    isChoosing,
+    backupNow,
+    isBackingUp,
+    clearDir,
+  } = useExternalBackup();
+
+  if (!supported) return null;
+
+  return (
+    <div className="space-y-2 rounded-md border p-3">
+      <div className="flex items-center gap-2 text-sm font-medium">
+        <CloudUpload className="h-4 w-4" />
+        Copia externa
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Elige una carpeta de OneDrive o Google Drive (en este PC). Cada dia se
+        dejara ahi tambien la copia, asi tienes una fuera del equipo si el disco
+        falla. Se conservan las {KEEP_BACKUPS} mas recientes.
+      </p>
+
+      {dir ? (
+        <div className="space-y-1 text-sm">
+          <div className="break-all font-mono text-xs">{dir}</div>
+          {error ? (
+            <div className="text-xs text-destructive">{error}</div>
+          ) : (
+            <div className="text-xs text-muted-foreground">
+              Ultima copia externa:{" "}
+              {latest ? timeAgo(latest.modified) : "aun ninguna"}
+              {latest ? ` · ${latest.count} copia(s)` : ""}
+            </div>
+          )}
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          Sin configurar en este equipo.
+        </p>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" onClick={chooseDir} disabled={isChoosing}>
+          <FolderOpen className="mr-2 h-3.5 w-3.5" />
+          {dir ? "Cambiar carpeta" : "Elegir carpeta"}
+        </Button>
+        {dir && (
+          <>
+            <Button variant="outline" size="sm" onClick={backupNow} disabled={isBackingUp}>
+              <CloudUpload className="mr-2 h-3.5 w-3.5" />
+              {isBackingUp ? "Copiando..." : "Copiar ahora"}
+            </Button>
+            <Button variant="ghost" size="sm" onClick={clearDir}>
+              Quitar
+            </Button>
+          </>
+        )}
+      </div>
+    </div>
   );
 }
 

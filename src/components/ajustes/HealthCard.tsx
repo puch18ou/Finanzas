@@ -27,6 +27,7 @@ import {
   type HealthChannel,
 } from "@/lib/utils/health-log";
 import { cn } from "@/lib/utils/cn";
+import { useExternalBackup } from "@/hooks/useExternalBackup";
 
 const DOT: Record<StalenessLevel, string> = {
   fresh: "bg-emerald-500",
@@ -47,6 +48,7 @@ export function HealthCard() {
   const { investments } = useInvestments();
   const { data: currencies = [] } = useCurrencies();
   const repos = useRepos();
+  const externa = useExternalBackup();
 
   const { data: syncStates = [] } = useQuery({
     queryKey: ["syncState", "health"],
@@ -88,8 +90,9 @@ export function HealthCard() {
     fx: "Tipos de cambio",
     quotes: "Cotizaciones",
     snapshot: "Foto de patrimonio",
+    externalBackup: "Copia externa",
   };
-  const errores = (["fx", "quotes", "snapshot"] as HealthChannel[])
+  const errores = (["fx", "quotes", "snapshot", "externalBackup"] as HealthChannel[])
     .map((ch) => ({ ch, err: readHealthError(ch) }))
     .filter((e) => e.err !== null);
 
@@ -127,6 +130,17 @@ export function HealthCard() {
           warnDays={2}
           staleDays={10}
         />
+        {externa.supported && (
+          <HealthRow
+            label="Ultima copia externa"
+            date={externa.latest?.modified ?? null}
+            notApplicable={!externa.dir}
+            notApplicableText="Sin configurar (Copias automaticas)"
+            neverText={externa.error ? "Carpeta no disponible" : "Nunca"}
+            warnDays={3}
+            staleDays={8}
+          />
+        )}
 
         {errores.length > 0 && (
           <div className="mt-3 space-y-1.5 rounded-md border border-destructive/30 bg-destructive/10 p-2.5">

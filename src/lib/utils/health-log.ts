@@ -10,7 +10,7 @@
  * ============================================================================
  */
 
-export type HealthChannel = "fx" | "quotes" | "snapshot";
+export type HealthChannel = "fx" | "quotes" | "snapshot" | "externalBackup";
 export type HealthError = { message: string; at: number };
 
 const KEY = (ch: HealthChannel) => `health:err:${ch}`;

@@ -22,6 +22,14 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.1.35",
+    fecha: "2026-12",
+    cambios: [
+      "Copia de seguridad externa (PC): en Ajustes > Copias automáticas puedes elegir una carpeta de OneDrive o Google Drive. Cada día se deja ahí también la copia, así tienes una fuera del equipo. En Salud de los datos verás cuándo se hizo la última.",
+      "Publicación más segura: cada versión pasa antes las comprobaciones automáticas (tipos, tests y lint) y al final se verifica que incluye el instalador del PC y el APK del móvil.",
+    ],
+  },
+  {
     version: "0.1.34",
     fecha: "2026-11",
     cambios: [

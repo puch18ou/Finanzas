@@ -1,6 +1,7 @@
 // Punto de entrada del binario nativo.
 // La logica vive en TypeScript; aqui solo registramos plugins.
 
+mod external_backup;
 mod sync_client;
 mod sync_server;
 
@@ -17,7 +18,9 @@ pub fn run() {
         // auto-update asistido de movil).
         .plugin(tauri_plugin_opener::init())
         // Plugin FS: copias de seguridad automaticas en la carpeta de datos.
-        .plugin(tauri_plugin_fs::init());
+        .plugin(tauri_plugin_fs::init())
+        // Plugin dialog: selector de carpeta para la copia de seguridad externa.
+        .plugin(tauri_plugin_dialog::init());
 
     // Auto-update SOLO en escritorio (el updater de Tauri no soporta movil).
     #[cfg(desktop)]
@@ -35,6 +38,8 @@ pub fn run() {
             sync_server::sync_server_status,
             sync_server::sync_respond,
             sync_client::lan_http_post,
+            external_backup::external_backup_write,
+            external_backup::external_backup_latest,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
