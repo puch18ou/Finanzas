@@ -3,6 +3,7 @@ import { GlobalThemeProvider } from "@/contexts/GlobalThemeProvider";
 import { QueryProvider } from "@/contexts/QueryProvider";
 import { AuthProvider } from "@/contexts/AuthProvider";
 import { AuthGate } from "@/components/auth/AuthGate";
+import { EncryptionProbeRunner } from "@/components/system/EncryptionProbeRunner";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
@@ -47,6 +48,7 @@ export default function RootLayout({
               <AuthGate>{children}</AuthGate>
             </AuthProvider>
             <Toaster richColors closeButton />
+            <EncryptionProbeRunner />
           </QueryProvider>
         </GlobalThemeProvider>
       </body>

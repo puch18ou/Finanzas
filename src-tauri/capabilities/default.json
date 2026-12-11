@@ -5,11 +5,6 @@
   "windows": ["main"],
   "permissions": [
     "core:default",
-    "sql:default",
-    "sql:allow-load",
-    "sql:allow-execute",
-    "sql:allow-select",
-    "sql:allow-close",
     "opener:default",
     "opener:allow-open-path",
     {
@@ -20,10 +15,12 @@
       ]
     },
     "dialog:allow-open",
+    "libsql:default",
     "fs:allow-mkdir",
     "fs:allow-open",
     "fs:allow-write",
     "fs:allow-write-file",
+    "fs:allow-write-text-file",
     "fs:allow-read-file",
     "fs:allow-read-dir",
     "fs:allow-remove",
@@ -32,6 +29,8 @@
       "identifier": "fs:scope",
       "allow": [
         { "path": "$APPDATA" },
+        { "path": "$APPCONFIG" },
+        { "path": "$APPCONFIG/**/*" },
         { "path": "$APPDATA/**/*" },
         { "path": "$APPCACHE" },
         { "path": "$APPCACHE/**/*" }

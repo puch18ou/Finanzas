@@ -21,7 +21,9 @@ tauri-build = { version = "2.3", features = [] }
 
 [dependencies]
 tauri = { version = "2.10", features = [] }
-tauri-plugin-sql = { version = "2.3", features = ["sqlite"] }
+# PRUEBA cifrado: tauri-plugin-sql (sqlx + libsqlite3-sys) y libsql (SQLite3MultipleCiphers)
+# definen los mismos simbolos sqlite3_* -> error de enlace LNK2005. No pueden convivir.
+# tauri-plugin-sql = { version = "2.3", features = ["sqlite"] }
 tauri-plugin-http = "2"
 # Abrir URLs en el navegador del sistema (descarga del APK en el flujo de
 # auto-update asistido de movil). Funciona en escritorio y movil.
@@ -31,6 +33,8 @@ tauri-plugin-opener = "2"
 tauri-plugin-fs = "2"
 # Selector de carpeta (copia de seguridad externa, en Ajustes del PC).
 tauri-plugin-dialog = "2"
+# PRUEBA (rama prueba/cifrado-libsql): SQLite cifrado (AES-256) con libsql.
+tauri-plugin-libsql = "0.1.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
