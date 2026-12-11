@@ -1,0 +1,36 @@
+# Dependabot: una revision al MES, agrupada, para que los cambios de
+# dependencias lleguen en un PR (y pasen el CI de comprobacion) en vez de
+# romper algo en mitad de una release (como paso con setup-android).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      acciones:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      tauri:
+        patterns: ["@tauri-apps/*"]
+      npm-menores:
+        update-types: ["minor", "patch"]
+        exclude-patterns: ["@tauri-apps/*"]
+
+  - package-ecosystem: cargo
+    directory: /src-tauri
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    groups:
+      tauri-rust:
+        patterns: ["tauri", "tauri-*"]
+      cargo-menores:
+        update-types: ["minor", "patch"]
+        exclude-patterns: ["tauri", "tauri-*"]

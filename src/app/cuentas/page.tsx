@@ -194,7 +194,7 @@ export default function CuentasPage() {
         <CardContent>
           {accounts.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted-foreground">
-              No hay cuentas todavia. Pulsa "Anadir cuenta" para empezar.
+              No hay cuentas todavia. Pulsa &quot;Anadir cuenta&quot; para empezar.
             </p>
           ) : (
             <Table data-tour="cuentas-tabla">

@@ -141,6 +141,9 @@ categorías) y el usuario `admin` (PIN inicial `0000`, que se cambia al entrar).
 
 ## 🛠️ Comandos
 
+> Para volver al proyecto tras una pausa: [`docs/RETOMAR.md`](docs/RETOMAR.md).
+> Lanzadores en la raíz: `dev.cmd` (arrancar), `test.cmd` (typecheck + tests) y `release.cmd X.Y.Z` (publicar).
+
 | Comando | Qué hace |
 |---|---|
 | `npm run tauri:dev` | App de escritorio completa con hot reload |
@@ -148,7 +151,8 @@ categorías) y el usuario `admin` (PIN inicial `0000`, que se cambia al entrar).
 | `npm run build` | Genera el frontend estático en `/out` |
 | `npm run tauri:build` | Genera el ejecutable nativo (`.exe`/`.msi`/…) |
 | `npm run typecheck` | Verifica tipos sin compilar |
-| `npm test` | Tests de dominio (Vitest) |
+| `npm test` | Tests (Vitest) |
+| `npm run lint` | ESLint (reglas de Next) |
 | `npm run db:generate` | Genera una migración SQL desde cambios en `schema.ts` |
 | `npm run db:studio` | Abre Drizzle Studio (UI web para la BD) |
 

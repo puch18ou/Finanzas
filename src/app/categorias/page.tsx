@@ -204,7 +204,7 @@ export default function CategoriasPage() {
         <CardContent>
           {!isLoading && categories.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
-              Aun no hay categorias. Pulsa "Categoria" para crear una.
+              Aun no hay categorias. Pulsa &quot;Categoria&quot; para crear una.
             </p>
           ) : (
             <Table data-tour="cat-tabla">

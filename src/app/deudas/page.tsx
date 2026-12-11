@@ -195,7 +195,7 @@ export default function DeudasPage() {
         <CardContent>
           {!isLoading && debts.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
-              Pulsa "Anadir deuda" para empezar.
+              Pulsa &quot;Anadir deuda&quot; para empezar.
             </p>
           ) : (
             <Table>

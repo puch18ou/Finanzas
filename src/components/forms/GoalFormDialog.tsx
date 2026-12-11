@@ -255,7 +255,7 @@ export function GoalFormDialog({
                 <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span>
                   Al vincular una cuenta, el progreso se mide segun su saldo
-                  actual. El campo "Ya ahorrado" queda en informativo.
+                  actual. El campo &quot;Ya ahorrado&quot; queda en informativo.
                 </span>
               </p>
             )}

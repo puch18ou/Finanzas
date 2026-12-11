@@ -13,8 +13,12 @@ name: Release
 #     ANDROID_KEY_ALIAS     (upload)
 #     ANDROID_KEY_PASSWORD  (la del keystore)
 #
-# Publicar:  subir "version" en tauri.conf.json + package.json + Cargo.toml,
-#            commit, y:  git tag v0.1.3 && git push origin v0.1.3
+# Publicar:  release.cmd X.Y.Z  (sube la version en los 3 ficheros, comprueba
+#            el changelog, pasa typecheck+tests y hace commit+tag+push).
+#
+# Orden de jobs: check (tipos/tests/lint) -> desktop -> android -> verify.
+# Si check falla no se compila ni se publica nada. verify comprueba al final
+# que la release tiene instalador de PC, latest.json y el APK firmado.
 
 on:
   push:
@@ -23,7 +27,11 @@ on:
   workflow_dispatch:
 
 jobs:
+  check:
+    uses: ./.github/workflows/check.yml
+
   desktop:
+    needs: check
     runs-on: windows-latest
     permissions:
       contents: write
@@ -97,3 +105,37 @@ jobs:
         run: |
           cp src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk "Finanzas-${{ github.ref_name }}.apk"
           gh release upload "${{ github.ref_name }}" "Finanzas-${{ github.ref_name }}.apk" --clobber
+
+  verify:
+    # Comprueba que la release ha salido COMPLETA (la v0.1.31 salio sin APK y
+    # no se noto). Si falta algo, este job queda en rojo.
+    needs: [desktop, android]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Comprobar adjuntos de la release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          VER="${TAG#v}"
+          gh release view "$TAG" --json assets -q '.assets[].name' > assets.txt
+          echo "Adjuntos de $TAG:"; cat assets.txt
+          falta=0
+          for f in "Finanzas_${VER}_x64-setup.exe" "Finanzas_${VER}_x64-setup.exe.sig" "latest.json" "Finanzas-${TAG}.apk"; do
+            if grep -qxF "$f" assets.txt; then echo "OK    $f"; else echo "FALTA $f"; falta=1; fi
+          done
+          [ "$falta" = 0 ] || { echo "::error::La release $TAG esta incompleta"; exit 1; }
+
+          # latest.json debe anunciar ESTA version y llevar firma de Windows
+          gh release download "$TAG" -p latest.json -O latest.json
+          jq -e --arg v "$VER" '(.version | ltrimstr("v")) == $v' latest.json             || { echo "::error::latest.json no anuncia la version $VER"; exit 1; }
+          jq -e '.platforms["windows-x86_64"].signature | length > 0' latest.json             || { echo "::error::latest.json sin firma para windows-x86_64"; exit 1; }
+
+          # El APK debe estar firmado con la clave de release (CN=Finanzas)
+          gh release download "$TAG" -p "Finanzas-${TAG}.apk" -O app.apk
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs app.apk | tee certs.txt
+          grep -q "CN=Finanzas" certs.txt             || { echo "::error::El APK no esta firmado con la clave de release"; exit 1; }
+          echo "Release $TAG completa."
