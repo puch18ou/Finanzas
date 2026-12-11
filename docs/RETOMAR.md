@@ -91,15 +91,19 @@ antes de fusionar.
 
 ## 6. Que esta abierto
 
-Plan de mejoras de diciembre de 2026, por fases:
+Plan de mejoras de diciembre de 2026: las tres fases estan HECHAS en `main`
+(salvo el cifrado), pendientes de publicar como 0.1.35.
 
-- **Fase 1, publicar sin miedo y proteger los datos:** orden de la raiz y esta
-  guia, CI de comprobacion, `release.cmd`, verificacion de la release, copia
-  de seguridad en una carpeta externa, tests contra SQLite real, test de ida y
-  vuelta del backup y detector de anomalias.
-- **Fase 2, uso diario:** asistente de cierre de mes y pulidos del movil.
-- **Fase 3, sin prisa:** vigilancia de las fuentes de precios y prueba de
-  cifrado con libsql.
+- **Cierre de mes:** hecha la tabla de conciliacion (Cuentas > Cierre de mes).
+  Falta el resumen del mes (ingresos, gastos, ahorro, presupuestos pasados).
+- **Cifrado en reposo:** probado con `tauri-plugin-libsql` en la rama
+  `prueba/cifrado-libsql` y DESCARTADO: va en el PC pero no compila en
+  Android y no puede convivir con `tauri-plugin-sql`. Detalle en
+  `docs/PRUEBA_CIFRADO.md` de esa rama.
+- **Versiones de Tauri:** los paquetes npm `@tauri-apps/*` deben ir en la
+  misma version mayor.menor que sus crates (`Cargo.lock`) o `tauri build`
+  falla. Lo comprueba `scripts/check-tauri-versions.mjs` en el CI. Ojo con los
+  PR de Dependabot que suban solo un lado.
 
 Bug conocido: la cuenta remunerada puede duplicar aportaciones periodicas.
 `generatePeriodicContributions` deduplica por regla y no por inversion y
