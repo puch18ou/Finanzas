@@ -58,7 +58,40 @@ describe("AnomalyService (SQLite real)", () => {
     expect(dup.detalles.length).toBeGreaterThan(0);
     expect(dup.detalles[0]).toContain("Remunerada Ejemplo");
     const reglas = avisos.find((a) => a.kind === "reglasPeriodicasRepetidas")!;
-    expect(reglas.detalles[0]).toContain("2 reglas activas");
+    expect(reglas.detalles[0]).toContain("2 planes iguales");
+  });
+
+  it("varios planes DISTINTOS para la misma inversion son legitimos: sin aviso", async () => {
+    await t.db.insert(recurringRules).values([
+      reglaAportacion("rule-mensual", "inv-remunerada"),
+      {
+        ...reglaAportacion("rule-anual", "inv-remunerada"),
+        frecuencia: "anual",
+        importe: 1000,
+        mesDelAnio: 12,
+      },
+    ] as never);
+    await t.repos.investmentContributionService.generatePeriodicContributions(
+      new Date(Date.UTC(2026, 7, 15, 12)),
+    );
+    expect(await t.repos.anomalies.detect()).toEqual([]);
+  });
+
+  it("la firma (clave) cambia si aparece un caso nuevo", async () => {
+    const fila = (id: string, dia: number) => ({
+      id,
+      investmentId: "inv-fondo",
+      fecha: new Date(Date.UTC(2026, 6, dia, 12)),
+      participaciones: 2,
+      precioUnitario: 50,
+      ...ts,
+    });
+    await t.db.insert(investmentContributions).values([fila("a1", 1), fila("a2", 1)] as never);
+    const [antes] = await t.repos.anomalies.detect();
+    await t.db.insert(investmentContributions).values([fila("b1", 2), fila("b2", 2)] as never);
+    const [despues] = await t.repos.anomalies.detect();
+    expect(antes!.kind).toBe(despues!.kind);
+    expect(antes!.clave).not.toBe(despues!.clave);
   });
 
   it("una sola regla periodica no genera duplicados ni avisos", async () => {

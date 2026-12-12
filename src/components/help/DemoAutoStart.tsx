@@ -24,13 +24,17 @@ export function DemoAutoStart() {
 
   useEffect(() => {
     if (lanzado.current || running || demoActive || isMobileApp()) return;
-    lanzado.current = true;
     try {
       if (window.localStorage.getItem(DEMO_SEEN_KEY)) return;
     } catch {
       return;
     }
+    // La marca se pone al DISPARAR el temporizador, no antes: si el efecto se
+    // re-ejecuta (cambia una dependencia, StrictMode) la limpieza cancela este
+    // temporizador y la siguiente ejecucion debe poder programar otro.
     const timer = setTimeout(async () => {
+      if (lanzado.current) return;
+      lanzado.current = true;
       try {
         const [cuentas, movs] = await Promise.all([
           repos.accounts.listAll(),

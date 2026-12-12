@@ -49,3 +49,43 @@ export function buildReconcileAdjustment(args: {
     origenAutomaticoId: null,
   };
 }
+
+/**
+ * Importe escrito por el usuario -> numero, aceptando el formato espanol de
+ * los bancos. "" = sin rellenar (null). Texto no valido = NaN.
+ *
+ *   "1234"      1234        "1234,56"   1234.56
+ *   "1.234"     1234        "1.234,56"  1234.56
+ *   "1.234.567" 1234567     "-1.234,5"  -1234.5
+ *   "12.5"      12.5        "0.75"      0.75
+ *
+ * Regla para el punto sin coma: si separa grupos EXACTOS de 3 cifras
+ * ("1.234", "12.345.678") es separador de miles; si no ("12.5"), es decimal.
+ * Con coma, la coma es el decimal y los puntos son miles.
+ */
+export function parseImporteES(texto: string): number | null {
+  const t = texto.trim().replace(/[\s€$]/g, "");
+  if (t === "") return null;
+  if (!/^[+-]?[\d.,]+$/.test(t)) return Number.NaN;
+  const signo = t.startsWith("-") ? -1 : 1;
+  const cuerpo = t.replace(/^[+-]/, "");
+
+  let normal: string;
+  if (cuerpo.includes(",")) {
+    // Coma = decimal (una sola); puntos = miles, en grupos de 3.
+    const [ent, dec, ...resto] = cuerpo.split(",");
+    if (resto.length > 0 || ent === undefined || dec === undefined) return Number.NaN;
+    if (ent.includes(".") && !/^\d{1,3}(\.\d{3})+$/.test(ent)) return Number.NaN;
+    if (!/^\d*$/.test(dec)) return Number.NaN;
+    normal = `${ent.replace(/\./g, "")}.${dec}`;
+  } else if (/^\d{1,3}(\.\d{3})+$/.test(cuerpo)) {
+    normal = cuerpo.replace(/\./g, ""); // "1.234" -> miles
+  } else if (/^\d*\.?\d*$/.test(cuerpo)) {
+    normal = cuerpo; // "12.5" -> decimal
+  } else {
+    return Number.NaN;
+  }
+  if (normal === "" || normal === ".") return Number.NaN;
+  const n = Number(normal) * signo;
+  return Number.isFinite(n) ? n : Number.NaN;
+}

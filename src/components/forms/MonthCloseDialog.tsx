@@ -35,7 +35,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatAmount } from "@/lib/domain/currency";
-import { reconcileDiff } from "@/lib/domain/reconcile";
+import { parseImporteES, reconcileDiff } from "@/lib/domain/reconcile";
 import { cn } from "@/lib/utils/cn";
 
 export type MonthCloseEntry = { account: Account; saldoActual: number; saldoReal: number };
@@ -51,12 +51,13 @@ type Props = {
   loading?: boolean;
 };
 
-/** Texto del input -> numero (acepta coma decimal). "" = sin rellenar. */
+/**
+ * Texto del input -> numero en formato de banco espanol ("1.234,56", "1.234"
+ * = mil doscientos treinta y cuatro). "" = sin rellenar; no valido = null.
+ */
 function parseImporte(s: string): number | null {
-  const t = s.trim().replace(/\s/g, "").replace(",", ".");
-  if (t === "") return null;
-  const n = Number(t);
-  return Number.isFinite(n) ? n : null;
+  const n = parseImporteES(s);
+  return n === null || Number.isNaN(n) ? null : n;
 }
 
 export function MonthCloseDialog({
@@ -107,7 +108,8 @@ export function MonthCloseDialog({
             Cierre de mes
           </DialogTitle>
           <DialogDescription>
-            Escribe el saldo que marca el banco en cada cuenta. Donde no
+            Escribe el saldo que marca el banco en cada cuenta (vale el
+            formato del banco, p. ej. 1.234,56). Donde no
             coincida con la app se creara un ajuste por la diferencia. Las
             cuentas que dejes en blanco no se tocan.
           </DialogDescription>

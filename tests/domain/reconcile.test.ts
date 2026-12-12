@@ -29,3 +29,30 @@ describe("buildReconcileAdjustment", () => {
     expect(m).toMatchObject({ importe: 10, cuentaOrigenId: "acc-1", cuentaDestinoId: null, concepto: "Cierre de mes" });
   });
 });
+
+import { parseImporteES } from "@/lib/domain/reconcile";
+
+describe("parseImporteES (formato de banco espanol)", () => {
+  it.each([
+    ["1234", 1234],
+    ["1.234", 1234],
+    ["1.234.567", 1234567],
+    ["1234,56", 1234.56],
+    ["1.234,56", 1234.56],
+    ["-1.234,5", -1234.5],
+    ["12.5", 12.5],
+    ["0.75", 0.75],
+    ["1 234,56 €", 1234.56],
+    ["0", 0],
+  ])("%s -> %s", (txt, esperado) => {
+    expect(parseImporteES(txt)).toBe(esperado);
+  });
+
+  it("vacio es null (sin rellenar)", () => {
+    expect(parseImporteES("  ")).toBeNull();
+  });
+
+  it.each(["abc", "1,2,3", "12.34,5.6", "1.23,4", ",", "1.2.3"])("%s no es valido", (txt) => {
+    expect(Number.isNaN(parseImporteES(txt))).toBe(true);
+  });
+});

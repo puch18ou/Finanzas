@@ -96,21 +96,75 @@ pub fn external_backup_write(
     let target = target_dir(&dir, &sub)?;
     fs::create_dir_all(&target).map_err(|e| format!("No se pudo crear la carpeta: {e}"))?;
 
+    // Restos .tmp de escrituras que fallaron antes (nadie mas los ve ni los
+    // borra, y la nube los subiria).
+    remove_stale_tmps(&target);
+
     // Escritura atomica: primero a .tmp y luego renombrar, para no dejar una
-    // copia a medias si se corta (o si la nube sincroniza a mitad).
+    // copia a medias si se corta (o si la nube sincroniza a mitad). NO se borra
+    // el destino antes: fs::rename ya lo sustituye (tambien en Windows), y si
+    // el rename falla (OneDrive bloquea el fichero mientras sincroniza) la
+    // copia anterior de hoy sigue intacta.
     let path = target.join(&name);
     let tmp = target.join(format!("{name}.tmp"));
-    fs::write(&tmp, &data).map_err(|e| format!("No se pudo escribir la copia: {e}"))?;
-    if path.exists() {
-        let _ = fs::remove_file(&path);
+    if let Err(e) = fs::write(&tmp, &data) {
+        let _ = fs::remove_file(&tmp);
+        return Err(format!("No se pudo escribir la copia: {e}"));
     }
-    fs::rename(&tmp, &path).map_err(|e| format!("No se pudo guardar la copia: {e}"))?;
+    if let Err(e) = fs::rename(&tmp, &path) {
+        let _ = fs::remove_file(&tmp);
+        return Err(format!(
+            "No se pudo guardar la copia (¿la carpeta esta sincronizando?): {e}"
+        ));
+    }
 
-    let keep = keep.max(1) as usize;
-    for (old, _) in list_backups(&target).into_iter().skip(keep) {
+    let names: Vec<String> = list_backups(&target).into_iter().map(|(n, _)| n).collect();
+    for old in backups_to_remove(&names, keep.max(1) as usize, MONTHLY_KEEP) {
         let _ = fs::remove_file(target.join(old));
     }
     Ok(path.to_string_lossy().to_string())
+}
+
+/// Ademas de las `keep` mas recientes, se conserva la PRIMERA copia de cada
+/// uno de los ultimos MONTHLY_KEEP meses. Asi, si los datos se estropean (o se
+/// vacian) sin que nadie lo note, las copias malas de cada dia no desplazan en
+/// 10 dias a todas las buenas: quedan las de principio de mes.
+const MONTHLY_KEEP: usize = 12;
+
+/// Nombres (finanzas-AAAA-MM-DD.json.gz, ordenados de mas nuevo a mas viejo)
+/// que sobran tras aplicar la retencion.
+fn backups_to_remove(names_newest_first: &[String], keep: usize, monthly: usize) -> Vec<String> {
+    use std::collections::{BTreeMap, HashSet};
+    let mut conservar: HashSet<&str> = names_newest_first.iter().take(keep).map(|s| s.as_str()).collect();
+    // mes (AAAA-MM) -> primera copia del mes (la de fecha menor).
+    let mut primera_del_mes: BTreeMap<&str, &str> = BTreeMap::new();
+    for n in names_newest_first {
+        let mes = &n[PREFIX.len()..PREFIX.len() + 7];
+        primera_del_mes.insert(mes, n.as_str()); // al ir de nuevo a viejo, gana la mas vieja
+    }
+    for (_, n) in primera_del_mes.iter().rev().take(monthly) {
+        conservar.insert(n);
+    }
+    names_newest_first
+        .iter()
+        .filter(|n| !conservar.contains(n.as_str()))
+        .cloned()
+        .collect()
+}
+
+/// Borra los ficheros finanzas-*.json.gz.tmp que hayan quedado colgados.
+fn remove_stale_tmps(dir: &Path) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for e in entries.flatten() {
+        let name = e.file_name().to_string_lossy().to_string();
+        if let Some(base) = name.strip_suffix(".tmp") {
+            if is_backup_name(base) {
+                let _ = fs::remove_file(e.path());
+            }
+        }
+    }
 }
 
 #[derive(serde::Serialize)]
@@ -171,9 +225,46 @@ mod tests {
         }
         let latest = external_backup_latest(dir.clone(), "u1".into()).unwrap().unwrap();
         assert_eq!(latest.name, "finanzas-2026-01-04.json.gz");
-        assert_eq!(latest.count, 2);
+        // 2 mas recientes (03, 04) + la primera del mes (01).
+        assert_eq!(latest.count, 3);
         assert!(external_backup_write(dir.clone(), "u1".into(), "malo.txt".into(), vec![], 2).is_err());
         assert!(external_backup_latest(base.join("no-existe").to_string_lossy().to_string(), "u1".into()).is_err());
         fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn reescribir_el_mismo_dia_sustituye_y_limpia_tmp() {
+        let base = std::env::temp_dir().join(format!("finanzas-ext2-{}", std::process::id()));
+        let carpeta = base.join("u1");
+        fs::create_dir_all(&carpeta).unwrap();
+        let dir = base.to_string_lossy().to_string();
+        let name = "finanzas-2026-02-10.json.gz".to_string();
+        // Resto de un fallo anterior: debe desaparecer.
+        fs::write(carpeta.join("finanzas-2026-02-09.json.gz.tmp"), b"x").unwrap();
+        external_backup_write(dir.clone(), "u1".into(), name.clone(), vec![1], 10).unwrap();
+        external_backup_write(dir.clone(), "u1".into(), name.clone(), vec![2, 2], 10).unwrap();
+        assert_eq!(fs::read(carpeta.join(&name)).unwrap(), vec![2, 2]);
+        let restos: Vec<_> = fs::read_dir(&carpeta)
+            .unwrap()
+            .flatten()
+            .filter(|e| e.file_name().to_string_lossy().ends_with(".tmp"))
+            .collect();
+        assert!(restos.is_empty());
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn retencion_conserva_la_primera_de_cada_mes() {
+        // 40 dias seguidos (de mas nuevo a mas viejo): feb 1..28 y ene 20..31.
+        let mut names: Vec<String> = (1..=28).map(|d| format!("finanzas-2026-02-{d:02}.json.gz")).collect();
+        names.extend((20..=31).map(|d| format!("finanzas-2026-01-{d:02}.json.gz")));
+        names.sort_by(|a, b| b.cmp(a));
+        let quitar = backups_to_remove(&names, 10, 12);
+        let quedan: Vec<&String> = names.iter().filter(|n| !quitar.contains(n)).collect();
+        // 10 recientes (feb 19..28) + 1 de feb + 20 de ene.
+        assert_eq!(quedan.len(), 12);
+        assert!(quedan.contains(&&"finanzas-2026-02-01.json.gz".to_string()));
+        assert!(quedan.contains(&&"finanzas-2026-01-20.json.gz".to_string()));
+        assert!(!quedan.contains(&&"finanzas-2026-02-05.json.gz".to_string()));
     }
 }

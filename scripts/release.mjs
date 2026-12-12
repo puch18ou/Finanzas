@@ -9,13 +9,15 @@
  *
  * Pasos:
  *   1. Comprueba: version X.Y.Z mayor que la actual, rama main, al dia con
- *      origin, tag libre, y que changelog.ts tiene ARRIBA la entrada X.Y.Z.
- *   2. Pasa typecheck + tests + lint (lo mismo que el CI).
+ *      origin, tag libre (en local y en el servidor), sin ficheros nuevos sin
+ *      seguimiento, y que changelog.ts tiene ARRIBA la entrada X.Y.Z.
+ *   2. Versiones de Tauri (npm = Rust) + typecheck + tests + lint.
  *   3. Pide confirmacion.
  *   4. Sube la version en package.json, package-lock.json, tauri.conf.json,
  *      Cargo.toml y Cargo.lock.
- *   5. Commit de TODOS los cambios (menos .claude/settings.json), tag vX.Y.Z y
- *      push de main y del tag -> el CI compila, firma y publica PC + Android.
+ *   5. Commit de los cambios de ficheros versionados (menos
+ *      .claude/settings.json), tag vX.Y.Z y push ATOMICO de main + tag -> el
+ *      CI compila, firma y publica PC + Android.
  */
 import { execSync, spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -137,12 +139,14 @@ if (primera !== version) {
 const rama = git("rev-parse --abbrev-ref HEAD");
 if (rama !== "main") problemas.push(`estas en la rama '${rama}', no en main`);
 
-if (git(`tag -l v${version}`)) problemas.push(`el tag v${version} ya existe`);
-
 try {
   execSync("git fetch --quiet origin main --tags", { stdio: "ignore" });
   const detras = Number(git("rev-list --count HEAD..origin/main"));
   if (detras > 0) problemas.push(`main va ${detras} commit(s) por detras de origin: haz git pull antes`);
+  // El tag se mira DESPUES del fetch, y tambien directamente en el servidor
+  // (un tag que solo existe en origin no se veria en local).
+  const enServidor = git(`ls-remote --tags origin refs/tags/v${version}`);
+  if (git(`tag -l v${version}`) || enServidor) problemas.push(`el tag v${version} ya existe`);
 } catch {
   problemas.push("no se ha podido consultar origin (sin red?)");
 }
@@ -152,6 +156,16 @@ const estado = git("status --porcelain")
   .split(/\r?\n/)
   .filter(Boolean)
   .filter((l) => !l.endsWith(EXCLUIDO));
+
+// Ficheros NUEVOS sin seguimiento: no entran solos en el commit de la version
+// (asi se colaron restos como errors.txt). Si deben ir, hay que hacer git add
+// antes; si no, borrarlos o ignorarlos.
+const sinSeguimiento = estado.filter((l) => l.startsWith("??"));
+if (sinSeguimiento.length > 0) {
+  problemas.push(
+    `hay ${sinSeguimiento.length} fichero(s) nuevo(s) sin seguimiento (??): haz git add de los que deban ir en la version, o borralos`,
+  );
+}
 
 const cambios = calcularCambios();
 const resumen = (bloque?.[1] ?? "").replace(/\\(.)/g, "$1");
@@ -221,11 +235,14 @@ for (const [f, nuevo] of cambios) writeFileSync(f, nuevo);
 info("Version actualizada en los ficheros.");
 
 const pasos = [
-  ["add", "-A", "--", ".", `:(exclude)${EXCLUIDO}`],
+  // Solo ficheros YA versionados (-u): los nuevos sin seguimiento se paran
+  // antes, en las comprobaciones.
+  ["add", "-u", "--", ".", `:(exclude)${EXCLUIDO}`],
   ["commit", "-m", mensaje],
   ["tag", `v${version}`],
-  ["push", "origin", "main"],
-  ["push", "origin", `v${version}`],
+  // Un solo push ATOMICO: o suben main y el tag, o ninguno (antes, si fallaba
+  // el segundo push, main quedaba con la version nueva y el tag sin subir).
+  ["push", "--atomic", "origin", "main", `v${version}`],
 ];
 for (const p of pasos) {
   info(`git ${p.join(" ")}`);

@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { useRepos } from "@/contexts/DatabaseProvider";
 import { useAuth } from "@/contexts/AuthProvider";
 import {
+  ensureExternalBackupToday,
   externalBackupSupported,
   getExternalBackupDir,
   latestExternalBackup,
@@ -75,7 +76,30 @@ export function useExternalBackup() {
     },
   });
 
-  /** Abre el selector de carpeta; si se elige una, la guarda y copia ya. */
+  // Al elegir carpeta: copia SOLO si aun no tiene la de hoy. Si la carpeta ya
+  // trae copias (otro equipo, o la misma carpeta de antes), no se pisa la de
+  // hoy con la de este equipo sin que el usuario lo pida ("Copiar ahora").
+  const copyIfMissing = useMutation({
+    mutationFn: () => {
+      if (!userId) throw new Error("No hay sesion iniciada.");
+      return ensureExternalBackupToday(repos.backup, userId);
+    },
+    onSuccess: (escrita) => {
+      clearHealthError("externalBackup");
+      refrescar();
+      toast.success(
+        escrita
+          ? "Carpeta guardada y copia de hoy creada"
+          : "Carpeta guardada (ya tenia la copia de hoy)",
+      );
+    },
+    onError: (e) => {
+      refrescar();
+      toast.error(`Carpeta guardada, pero no se pudo copiar: ${mensaje(e)}`);
+    },
+  });
+
+  /** Abre el selector de carpeta; si se elige una, la guarda y copia si falta. */
   const chooseDir = useMutation({
     mutationFn: async () => {
       if (!userId) throw new Error("No hay sesion iniciada.");
@@ -93,7 +117,7 @@ export function useExternalBackup() {
     onSuccess: (dir) => {
       if (!dir) return;
       refrescar();
-      backupNow.mutate();
+      copyIfMissing.mutate();
     },
     onError: (e) => toast.error(`No se pudo elegir la carpeta: ${mensaje(e)}`),
   });

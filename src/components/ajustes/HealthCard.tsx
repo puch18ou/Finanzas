@@ -51,7 +51,13 @@ export function HealthCard() {
   const { data: currencies = [] } = useCurrencies();
   const repos = useRepos();
   const externa = useExternalBackup();
-  const { data: anomalias } = useAnomalies();
+  const {
+    cargado: anomaliasCargadas,
+    activos: anomalias,
+    descartados: anomaliasDescartadas,
+    descartar: descartarAnomalia,
+    restaurar: restaurarAnomalias,
+  } = useAnomalies();
 
   const { data: syncStates = [] } = useQuery({
     queryKey: ["syncState", "health"],
@@ -147,7 +153,7 @@ export function HealthCard() {
           />
         )}
 
-        {anomalias && (
+        {anomaliasCargadas && (
           <div className="flex items-center justify-between py-1.5 text-sm">
             <span className="text-muted-foreground">Coherencia de los datos</span>
             <span className="flex items-center gap-2">
@@ -161,16 +167,36 @@ export function HealthCard() {
                 {anomalias.length === 0
                   ? "Sin problemas"
                   : `${anomalias.length} aviso(s)`}
+                {anomaliasDescartadas.length > 0 && (
+                  <button
+                    type="button"
+                    className="ml-2 text-xs text-muted-foreground underline"
+                    onClick={restaurarAnomalias}
+                    title="Volver a mostrar los avisos descartados"
+                  >
+                    ({anomaliasDescartadas.length} descartado(s))
+                  </button>
+                )}
               </span>
             </span>
           </div>
         )}
-        {anomalias && anomalias.length > 0 && (
+        {anomalias.length > 0 && (
           <div className="mt-1 space-y-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-2.5">
             {anomalias.map((a) => (
               <div key={a.kind} className="text-xs">
-                <div className="font-medium text-amber-700 dark:text-amber-400">
-                  {a.titulo}
+                <div className="flex items-start justify-between gap-2">
+                  <span className="font-medium text-amber-700 dark:text-amber-400">
+                    {a.titulo}
+                  </span>
+                  <button
+                    type="button"
+                    className="shrink-0 text-muted-foreground underline"
+                    onClick={() => descartarAnomalia(a.clave)}
+                    title="Es correcto: no volver a avisar de estos casos"
+                  >
+                    Descartar
+                  </button>
                 </div>
                 <ul className="mt-0.5 list-disc space-y-0.5 pl-4 text-muted-foreground">
                   {a.detalles.slice(0, 8).map((d, i) => (

@@ -74,10 +74,55 @@ export function todayBackupName(): string {
   return fileNameForDay(todayKey());
 }
 
-/** Exporta todos los datos y los comprime (.json.gz) listos para guardar. */
+/**
+ * Error al intentar guardar la copia de una base VACIA (sin cuentas ni
+ * movimientos). No se guarda: en la rotacion desplazaria a las copias buenas
+ * (p. ej. si la base se vacio o se estropeo sin que nadie lo notara).
+ */
+export class EmptyBackupError extends Error {
+  constructor() {
+    super(
+      "La base de datos esta vacia (sin cuentas ni movimientos): no se guarda la copia para no desplazar a las buenas.",
+    );
+    this.name = "EmptyBackupError";
+  }
+}
+
+/**
+ * Exporta todos los datos y los comprime (.json.gz) listos para guardar.
+ * Lanza EmptyBackupError si la base esta vacia.
+ */
 export async function buildBackupBytes(backup: BackupService): Promise<Uint8Array> {
   const data = await backup.exportAll();
+  if (data.data.accounts.length === 0 && data.data.movements.length === 0) {
+    throw new EmptyBackupError();
+  }
   return gzip(JSON.stringify(data));
+}
+
+/** Copias mensuales que se conservan ademas de las KEEP_BACKUPS recientes. */
+export const MONTHLY_BACKUPS = 12;
+
+/**
+ * Dias (AAAA-MM-DD, de mas nuevo a mas viejo) que sobran: se conservan los
+ * `keep` mas recientes y, ademas, la PRIMERA copia de cada uno de los ultimos
+ * `monthly` meses. Asi unas copias malas diarias no desplazan en 10 dias a
+ * todas las buenas. Misma regla que la copia externa (external_backup.rs).
+ */
+export function backupDaysToRemove(
+  diasNewestFirst: string[],
+  keep: number,
+  monthly: number,
+): string[] {
+  const conservar = new Set(diasNewestFirst.slice(0, keep));
+  const primeraDelMes = new Map<string, string>();
+  for (const d of diasNewestFirst) primeraDelMes.set(d.slice(0, 7), d); // gana la mas vieja
+  [...primeraDelMes.keys()]
+    .sort()
+    .reverse()
+    .slice(0, monthly)
+    .forEach((mes) => conservar.add(primeraDelMes.get(mes)!));
+  return diasNewestFirst.filter((d) => !conservar.has(d));
 }
 
 function pathFor(userId: string, name: string): string {
@@ -135,7 +180,10 @@ export async function listLocalBackups(
 /** Elimina los backups del usuario que excedan los `keep` mas recientes. */
 async function rotate(userId: string, keep: number): Promise<void> {
   const backups = await listLocalBackups(userId);
-  for (const old of backups.slice(keep)) {
+  const sobran = new Set(
+    backupDaysToRemove(backups.map((b) => b.dia), keep, MONTHLY_BACKUPS),
+  );
+  for (const old of backups.filter((b) => sobran.has(b.dia))) {
     try {
       await remove(pathFor(userId, old.name), FS);
     } catch {

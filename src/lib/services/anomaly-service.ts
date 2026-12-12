@@ -36,6 +36,11 @@ export type AnomalyKind =
 
 export type Anomaly = {
   kind: AnomalyKind;
+  /**
+   * Firma del aviso (tipo + casos). Sirve para DESCARTARLO: si el usuario lo
+   * descarta y luego aparece un caso nuevo, la firma cambia y vuelve a salir.
+   */
+  clave: string;
   /** Resumen corto para la lista de avisos. */
   titulo: string;
   /** Detalle legible (que inversion, que dia...). Una linea por caso. */
@@ -76,6 +81,7 @@ export class AnomalyService {
       .having(sql`count(*) > 1`);
     if (dups.length > 0) {
       out.push({
+        clave: "",
         kind: "aportacionDuplicada",
         titulo: `Aportaciones posiblemente duplicadas (${dups.length})`,
         detalles: dups.map(
@@ -84,10 +90,15 @@ export class AnomalyService {
       });
     }
 
-    // 2. Varias reglas periodicas activas para la misma inversion.
+    // 2. Planes periodicos IDENTICOS para la misma inversion. Tener VARIOS
+    //    planes es legitimo (la app lo permite: p. ej. uno mensual y otro
+    //    anual); lo sospechoso es que dos sean iguales en todo (importe,
+    //    frecuencia, dia y cuenta): cada uno genera su aportacion y se duplican.
     const reglas = await this.db
       .select({
         investmentId: recurringRules.origenAutomaticoId,
+        importe: recurringRules.importe,
+        frecuencia: recurringRules.frecuencia,
         n: sql<number>`count(*)`,
       })
       .from(recurringRules)
@@ -98,14 +109,24 @@ export class AnomalyService {
           isNull(recurringRules.deletedAt),
         ),
       )
-      .groupBy(recurringRules.origenAutomaticoId)
+      .groupBy(
+        recurringRules.origenAutomaticoId,
+        recurringRules.importe,
+        recurringRules.moneda,
+        recurringRules.frecuencia,
+        recurringRules.diaDelMes,
+        recurringRules.diaSemana,
+        recurringRules.cuentaOrigenId,
+      )
       .having(sql`count(*) > 1`);
     if (reglas.length > 0) {
       out.push({
+        clave: "",
         kind: "reglasPeriodicasRepetidas",
-        titulo: `Inversiones con varias aportaciones periodicas activas (${reglas.length})`,
+        titulo: `Aportaciones periodicas repetidas (${reglas.length})`,
         detalles: reglas.map(
-          (r) => `${nombre(r.investmentId)}: ${Number(r.n)} reglas activas (cada una genera su aportacion)`,
+          (r) =>
+            `${nombre(r.investmentId)}: ${Number(r.n)} planes iguales (${r.importe}, ${r.frecuencia}); cada uno genera su aportacion`,
         ),
       });
     }
@@ -138,6 +159,7 @@ export class AnomalyService {
           }
         }
         out.push({
+          clave: "",
           kind: "movimientoCuentaBorrada",
           titulo: `Movimientos que usan una cuenta borrada (${movs.length})`,
           detalles: [...porCuenta].map(
@@ -158,13 +180,14 @@ export class AnomalyService {
         return { tabla: String(tabla), padre: String(padre), n: Number(n) };
       });
       out.push({
+        clave: "",
         kind: "claveAjenaRota",
         titulo: `Referencias rotas entre tablas (${filas.reduce((s, f) => s + f.n, 0)})`,
         detalles: filas.map((f) => `${f.tabla} -> ${f.padre}: ${f.n} fila(s) apuntan a algo que no existe`),
       });
     }
 
-    return out;
+    return out.map((a) => ({ ...a, clave: `${a.kind}|${[...a.detalles].sort().join("|")}` }));
   }
 
   private async investmentNames(): Promise<Map<string, string>> {

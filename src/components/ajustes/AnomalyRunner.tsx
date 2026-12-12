@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { useRepos, useDbControl } from "@/contexts/DatabaseProvider";
 import { isMobileApp } from "@/lib/utils/platform";
 import { ANOMALIES_KEY } from "@/hooks/useAnomalies";
+import { splitDismissed } from "@/lib/utils/anomaly-dismiss";
 
 export function AnomalyRunner() {
   const repos = useRepos();
@@ -24,13 +25,18 @@ export function AnomalyRunner() {
 
   useEffect(() => {
     if (lanzado.current || demoActive || isMobileApp()) return;
-    lanzado.current = true;
     // Un poco despues del arranque: que terminen antes las generaciones
-    // automaticas (recurrentes, aportaciones) y la primera sync.
+    // automaticas (recurrentes, aportaciones) y la primera sync. La marca se
+    // pone al disparar (no antes), para que un re-render que cancele este
+    // temporizador no impida programar el siguiente.
     const timer = setTimeout(async () => {
+      if (lanzado.current) return;
+      lanzado.current = true;
       try {
-        const avisos = await repos.anomalies.detect();
-        qc.setQueryData(ANOMALIES_KEY, avisos);
+        const todos = await repos.anomalies.detect();
+        qc.setQueryData(ANOMALIES_KEY, todos);
+        // Los descartados por el usuario no vuelven a avisar al arrancar.
+        const avisos = splitDismissed(todos).activos;
         if (avisos.length === 0) return;
         toast.warning(
           avisos.length === 1

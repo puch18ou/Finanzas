@@ -78,8 +78,9 @@ export function LocalBackupsCard() {
         </CardTitle>
         <CardDescription>
           Cada dia que abres la app se guarda una copia comprimida en el equipo.
-          Se conservan las {KEEP_BACKUPS} mas recientes; las antiguas se borran
-          solas.
+          Se conservan las {KEEP_BACKUPS} mas recientes y la primera de cada
+          mes (un ano); las demas se borran solas. Si la base esta vacia no se
+          guarda copia, para no desplazar a las buenas.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -195,7 +196,16 @@ function ExternalBackupSection() {
       <p className="text-xs text-muted-foreground">
         Elige una carpeta de OneDrive o Google Drive (en este PC). Cada dia se
         dejara ahi tambien la copia, asi tienes una fuera del equipo si el disco
-        falla. Se conservan las {KEEP_BACKUPS} mas recientes.
+        falla. Se conservan las {KEEP_BACKUPS} mas recientes y la primera de
+        cada mes.
+      </p>
+      <p className="flex items-start gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-800 dark:text-amber-300">
+        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+        <span>
+          La copia NO va cifrada: contiene todos tus datos financieros. Quien
+          pueda entrar en esa carpeta o en esa cuenta de OneDrive/Drive podra
+          leerla. Usa una cuenta con verificacion en dos pasos.
+        </span>
       </p>
 
       {dir ? (

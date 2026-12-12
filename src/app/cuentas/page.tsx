@@ -144,24 +144,43 @@ export default function CuentasPage() {
   // Cierre de mes: un ajuste por cada cuenta con diferencia. Uno a uno, con el
   // repositorio directamente (un solo aviso al final, no uno por ajuste); si
   // alguno falla, los anteriores ya quedan creados y se avisa de cual fallo.
+  //
+  // Para no DUPLICAR ajustes si algo falla a medias: (1) se espera a que los
+  // movimientos se recarguen (los saldos de la app ya incluyen los ajustes
+  // creados) antes de reactivar nada, y (2) el dialogo se CIERRA siempre, con
+  // un aviso de que cuentas quedaron hechas y cuales no. Al reabrirlo, los
+  // saldos ya estan al dia y el formulario arranca en blanco.
   const handleMonthClose = async (entries: MonthCloseEntry[]) => {
     const fecha = normalizeDateToUTCNoon(new Date());
-    let creados = 0;
     setCerrando(true);
+    let resultado: { hechas: string[]; fallo: { alias: string; error: string } | null };
     try {
-      creados = await crearAjustesCierre(entries, fecha);
+      resultado = await crearAjustesCierre(entries, fecha);
     } finally {
+      await qc.invalidateQueries({ queryKey: ["movements"] });
       setCerrando(false);
-      qc.invalidateQueries({ queryKey: ["movements"] });
+      setCierreOpen(false);
     }
-    if (creados < 0) return;
-    toast.success(`Cierre de mes: ${creados} ajuste(s) creados`);
-    setCierreOpen(false);
+    const { hechas, fallo } = resultado;
+    if (fallo) {
+      toast.error(
+        `Cierre de mes incompleto: fallo el ajuste de ${fallo.alias} (${fallo.error}).`,
+        {
+          description:
+            hechas.length > 0
+              ? `Ya creados: ${hechas.join(", ")}. Vuelve a abrir el cierre para las que faltan.`
+              : "No se creo ningun ajuste.",
+          duration: 15_000,
+        },
+      );
+      return;
+    }
+    toast.success(`Cierre de mes: ${hechas.length} ajuste(s) creados`);
   };
 
-  /** Devuelve los ajustes creados, o -1 si alguno fallo (ya avisado). */
+  /** Crea los ajustes uno a uno; se detiene en el primer fallo. */
   const crearAjustesCierre = async (entries: MonthCloseEntry[], fecha: Date) => {
-    let creados = 0;
+    const hechas: string[] = [];
     for (const e of entries) {
       const ajuste = buildReconcileAdjustment({
         cuenta: e.account,
@@ -173,15 +192,15 @@ export default function CuentasPage() {
       if (!ajuste) continue;
       try {
         await repos.movements.create(ajuste);
-        creados++;
+        hechas.push(e.account.alias);
       } catch (err) {
-        toast.error(
-          `No se pudo crear el ajuste de ${e.account.alias} (${creados} creados antes): ${err instanceof Error ? err.message : "error"}`,
-        );
-        return -1;
+        return {
+          hechas,
+          fallo: { alias: e.account.alias, error: err instanceof Error ? err.message : "error" },
+        };
       }
     }
-    return creados;
+    return { hechas, fallo: null };
   };
 
   // Total en moneda vista, solo de cuentas ACTIVAS.

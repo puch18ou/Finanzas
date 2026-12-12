@@ -22,6 +22,17 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.1.36",
+    fecha: "2026-12",
+    cambios: [
+      "Cierre de mes: entiende los importes como los escribe el banco (1.234,56 o 1.234 = mil doscientos treinta y cuatro). Antes «1.234» se leía como 1,234 y creaba un ajuste enorme.",
+      "Cierre de mes: si falla un ajuste a medias, el diálogo se cierra y avisa de qué cuentas quedaron hechas, para no duplicar ajustes al reintentar.",
+      "Copias de seguridad: ya no se guarda copia de una base vacía, se conserva además la primera copia de cada mes durante un año, y al elegir la carpeta externa no se pisa la copia de hoy que ya tuviera. Aviso de que la copia externa no va cifrada.",
+      "Copia externa: si OneDrive/Drive bloquea el fichero mientras sincroniza, ya no se pierde la copia del día ni quedan ficheros .tmp sueltos.",
+      "Detector de problemas: ya no avisa por tener varios planes de aportación periódica distintos para la misma inversión (solo si son idénticos), y cada aviso se puede descartar.",
+    ],
+  },
+  {
     version: "0.1.35",
     fecha: "2026-12",
     cambios: [

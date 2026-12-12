@@ -13,6 +13,7 @@ import { useEffect, useRef } from "react";
 import { useRepos, useDbControl } from "@/contexts/DatabaseProvider";
 import { useAuth } from "@/contexts/AuthProvider";
 import {
+  EmptyBackupError,
   createDailyBackup,
   todayBackupExists,
   isTauriRuntime,
@@ -45,7 +46,10 @@ export function AutoBackupRunner() {
           await createDailyBackup(repos.backup, userId);
         }
       } catch (e) {
-        console.error("[backup] no se pudo crear la copia diaria", e);
+        // Base vacia: no se guarda a proposito (no desplaza copias buenas).
+        if (!(e instanceof EmptyBackupError)) {
+          console.error("[backup] no se pudo crear la copia diaria", e);
+        }
       }
       // Copia en la carpeta EXTERNA (OneDrive/Drive), si esta configurada en
       // este PC. Si falla (carpeta desconectada...), se ve en Salud.
@@ -55,6 +59,7 @@ export function AutoBackupRunner() {
         }
         clearHealthError("externalBackup");
       } catch (e) {
+        if (e instanceof EmptyBackupError) return;
         console.error("[backup] no se pudo crear la copia externa", e);
         recordHealthError("externalBackup", e);
       }
