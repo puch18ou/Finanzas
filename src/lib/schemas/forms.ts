@@ -247,6 +247,12 @@ export const mortgageFormSchema = z.object({
     .min(0)
     .max(50)
     .default(0),
+  // Comision por amortizacion anticipada (decimal: 0.01 = 1 %).
+  comisionAmortizacion: z
+    .number({ message: "Debe ser un numero" })
+    .min(0, "No puede ser negativa")
+    .max(0.1, "Comision demasiado alta (max 10%)")
+    .default(0),
   moneda: z.string().min(2).max(4),
   cuentaPagoId: z.string().nullable().optional(),
   fechaInicio: z.date({ message: "Fecha de inicio obligatoria" }),

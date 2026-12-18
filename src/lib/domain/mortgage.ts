@@ -285,3 +285,142 @@ export function buildAnnualSummary(
 
   return result;
 }
+
+// ============================================================================
+//  simulatePrepayments — amortizaciones anticipadas (simulacion)
+// ============================================================================
+
+/** Una amortizacion anticipada: `importe` al final de la cuota numero `mes`. */
+export type Prepayment = { mes: number; importe: number };
+
+/**
+ * Que se reduce al amortizar:
+ *   - "cuota": se mantiene el plazo y baja la cuota (se recalcula con el
+ *     capital y los meses que quedan).
+ *   - "plazo": se mantiene la cuota y se acaba antes.
+ */
+export type PrepaymentMode = "cuota" | "plazo";
+
+/** Fila mensual de la simulacion (la de siempre + lo amortizado de mas). */
+export type PrepaymentRow = AmortizationRow & {
+  /** Capital amortizado de mas ese mes (ya incluido en `amortizacion`). */
+  amortizacionExtra: number;
+  /** Comision cobrada por esa amortizacion. */
+  comision: number;
+};
+
+export type PrepaymentSimulation = {
+  rows: PrepaymentRow[];
+  /** Intereses pagados en total. */
+  interesesTotales: number;
+  /** Comisiones por amortizacion anticipada. */
+  comisiones: number;
+  /** Capital amortizado de mas (suma de las amortizaciones aplicadas). */
+  amortizadoExtra: number;
+  /** Cuotas que se pagan hasta liquidar. */
+  meses: number;
+  cuotaInicial: number;
+  /** Cuota tras la ultima amortizacion (igual a la inicial en modo plazo). */
+  cuotaFinal: number;
+};
+
+/**
+ * Simula el prestamo frances con amortizaciones anticipadas.
+ *
+ *   - Cada mes: intereses = capital * TIN/12; la cuota paga intereses y el
+ *     resto va a capital.
+ *   - Al final de la cuota `mes` se aplican las amortizaciones de ese mes (con
+ *     tope en el capital pendiente) y se cobra `comisionPct` sobre lo
+ *     amortizado (0.01 = 1 %).
+ *   - Modo "cuota": la cuota se recalcula con el capital y los meses que
+ *     quedan. Modo "plazo": la cuota se mantiene y el prestamo acaba antes.
+ *
+ * Sin amortizaciones da lo mismo que buildAmortizationTable.
+ */
+export function simulatePrepayments(
+  principal: number,
+  tinAnual: number,
+  anios: number,
+  prepagos: Prepayment[],
+  modo: PrepaymentMode,
+  comisionPct: number,
+): PrepaymentSimulation {
+  const vacio: PrepaymentSimulation = {
+    rows: [],
+    interesesTotales: 0,
+    comisiones: 0,
+    amortizadoExtra: 0,
+    meses: 0,
+    cuotaInicial: 0,
+    cuotaFinal: 0,
+  };
+  if (principal <= 0 || anios <= 0) return vacio;
+
+  const totalMeses = anios * 12;
+  const r = tinAnual / 12;
+  const pmt = (capital: number, n: number) =>
+    n <= 0 ? capital : r === 0 ? capital / n : (capital * r) / (1 - Math.pow(1 + r, -n));
+
+  // Importe a amortizar por mes (varias el mismo mes se suman).
+  const extraPorMes = new Map<number, number>();
+  for (const p of prepagos) {
+    if (!(p.importe > 0) || !Number.isFinite(p.importe)) continue;
+    const mes = Math.round(p.mes);
+    if (mes < 1 || mes > totalMeses) continue;
+    extraPorMes.set(mes, (extraPorMes.get(mes) ?? 0) + p.importe);
+  }
+
+  const cuotaInicial = pmt(principal, totalMeses);
+  let cuota = cuotaInicial;
+  let capital = principal;
+  const rows: PrepaymentRow[] = [];
+  let interesesTotales = 0;
+  let comisiones = 0;
+  let amortizadoExtra = 0;
+  const EPS = 0.005; // medio centimo: por debajo se da por liquidado
+
+  for (let mes = 1; mes <= totalMeses && capital > EPS; mes++) {
+    const capitalInicio = capital;
+    const intereses = capital * r;
+    let amortizacion = cuota - intereses;
+    if (mes === totalMeses || amortizacion >= capital) amortizacion = capital;
+    capital -= amortizacion;
+    const cuotaPagada = amortizacion + intereses;
+
+    let extra = Math.min(extraPorMes.get(mes) ?? 0, capital);
+    if (extra < 0) extra = 0;
+    const comision = extra * Math.max(0, comisionPct);
+    capital -= extra;
+    if (capital < EPS) capital = 0;
+
+    interesesTotales += intereses;
+    comisiones += comision;
+    amortizadoExtra += extra;
+
+    rows.push({
+      mes,
+      cuota: cuotaPagada,
+      intereses,
+      amortizacion: amortizacion + extra,
+      capitalInicio,
+      capitalFinal: capital,
+      pctAmortizado: 1 - capital / principal,
+      amortizacionExtra: extra,
+      comision,
+    });
+
+    if (extra > 0 && modo === "cuota" && capital > 0) {
+      cuota = pmt(capital, totalMeses - mes);
+    }
+  }
+
+  return {
+    rows,
+    interesesTotales,
+    comisiones,
+    amortizadoExtra,
+    meses: rows.length,
+    cuotaInicial,
+    cuotaFinal: cuota,
+  };
+}

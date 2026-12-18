@@ -516,6 +516,12 @@ const TOURS: Record<string, TourStep[]> = {
         "Cuota mensual, capital prestado, total de intereses y total a pagar según los parámetros.",
     },
     {
+      target: '[data-tour="hip-amortizaciones"]',
+      title: "Simular amortizaciones",
+      content:
+        "Prueba amortizaciones anticipadas: año y mes del préstamo e importe. Eliges si reducir cuota o plazo y ves el ahorro neto, ya descontada la comisión que pongas en los parámetros. No se guarda nada.",
+    },
+    {
       target: '[data-tour="hip-amortizacion"]',
       title: "Amortización",
       content:

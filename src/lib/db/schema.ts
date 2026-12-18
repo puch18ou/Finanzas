@@ -438,6 +438,9 @@ export const mortgage = sqliteTable("mortgage", {
   // Solo aplica si tipo es Mixta.
   aniosTipoFijo: integer("anios_tipo_fijo").notNull().default(0),
 
+  // Comision por amortizacion anticipada, decimal (0.01 = 1 %). Migracion 0036.
+  comisionAmortizacion: real("comision_amortizacion").notNull().default(0),
+
   moneda: text("moneda")
     .notNull()
     .references(() => currencies.code),

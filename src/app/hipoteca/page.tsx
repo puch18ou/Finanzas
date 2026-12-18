@@ -64,7 +64,14 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { AmortizationChart } from "@/components/charts/AmortizationChart";
 import {
+  PrepaymentSimulator,
+  draftToMes,
+  type PrepaymentDraft,
+} from "@/components/hipoteca/PrepaymentSimulator";
+import {
   buildAmortizationTable,
+  simulatePrepayments,
+  type PrepaymentMode,
   buildAnnualSummary,
   summarizeMortgage,
   type AnnualSummaryRow,
@@ -114,6 +121,7 @@ export default function HipotecaPage() {
       diferencial: 0,
       tipoReferencia: 0,
       aniosTipoFijo: 0,
+      comisionAmortizacion: 0,
       moneda: monedaPorDefecto,
       cuentaPagoId: null,
       fechaInicio: new Date(),
@@ -134,6 +142,7 @@ export default function HipotecaPage() {
         diferencial: mortgage.diferencial,
         tipoReferencia: mortgage.tipoReferencia,
         aniosTipoFijo: mortgage.aniosTipoFijo,
+        comisionAmortizacion: mortgage.comisionAmortizacion ?? 0,
         moneda: mortgage.moneda,
         cuentaPagoId: mortgage.cuentaPagoId ?? null,
         fechaInicio:
@@ -153,6 +162,11 @@ export default function HipotecaPage() {
   const tipo = watch("tipo");
   const moneda = watch("moneda");
   const activa = watch("activa");
+  const comisionAmortizacion = watch("comisionAmortizacion");
+  const fechaInicioForm = watch("fechaInicio");
+  // Simulador de amortizaciones (no se guarda: solo para probar).
+  const [prepaymentDrafts, setPrepaymentDrafts] = useState<PrepaymentDraft[]>([]);
+  const [prepaymentMode, setPrepaymentMode] = useState<PrepaymentMode>("plazo");
 
   const capitalPrestado = useMemo(() => {
     const p = Number(precioVivienda) || 0;
@@ -175,9 +189,22 @@ export default function HipotecaPage() {
       Number(tin) || 0,
       Number(plazoAnios) || 0,
     );
-    const annual = buildAnnualSummary(monthly);
-    return { summary, monthly, annual };
-  }, [capitalPrestado, precioVivienda, entrada, gastosAsociados, tin, plazoAnios]);
+    // Simulacion de amortizaciones anticipadas: si hay alguna, el grafico y el
+    // plan de amortizacion muestran la tabla CON ellas.
+    const prepagos = prepaymentDrafts.map((d) => ({ mes: draftToMes(d), importe: d.importe }));
+    const base = simulatePrepayments(capitalPrestado, Number(tin) || 0, Number(plazoAnios) || 0, [], prepaymentMode, 0);
+    const sim = simulatePrepayments(
+      capitalPrestado,
+      Number(tin) || 0,
+      Number(plazoAnios) || 0,
+      prepagos,
+      prepaymentMode,
+      Number(comisionAmortizacion) || 0,
+    );
+    const conAmortizaciones = sim.amortizadoExtra > 0;
+    const annual = buildAnnualSummary(conAmortizaciones ? sim.rows : monthly);
+    return { summary, monthly, annual, base, sim, conAmortizaciones };
+  }, [capitalPrestado, precioVivienda, entrada, gastosAsociados, tin, plazoAnios, prepaymentDrafts, prepaymentMode, comisionAmortizacion]);
 
   const internalSubmit = handleSubmit(async (data) => {
     await upsert({
@@ -191,6 +218,7 @@ export default function HipotecaPage() {
       diferencial: data.diferencial,
       tipoReferencia: data.tipoReferencia,
       aniosTipoFijo: data.aniosTipoFijo,
+      comisionAmortizacion: data.comisionAmortizacion ?? 0,
       moneda: data.moneda,
       cuentaPagoId: data.cuentaPagoId ?? null,
       fechaInicio: normalizeDateToUTCNoon(data.fechaInicio),
@@ -392,7 +420,32 @@ export default function HipotecaPage() {
                   La cuota mensual saldra de esta cuenta como movimiento automatico.
                 </p>
               </div>
-              <div></div>
+              <div className="space-y-1.5">
+                <Label htmlFor="m-comision" className="text-xs">
+                  Comision por amortizacion anticipada (%)
+                </Label>
+                <Input
+                  id="m-comision"
+                  type="number"
+                  step="0.05"
+                  min={0}
+                  max={10}
+                  value={Number(((comisionAmortizacion ?? 0) * 100).toFixed(3))}
+                  onChange={(e) => {
+                    const pct = Number(e.target.value);
+                    setValue("comisionAmortizacion", isNaN(pct) ? 0 : pct / 100, {
+                      shouldValidate: true,
+                    });
+                  }}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Lo que cobra el banco sobre lo que amortizas antes de tiempo
+                  (mira tu escritura). Lo usa el simulador de abajo.
+                </p>
+                {errors.comisionAmortizacion && (
+                  <p className="text-xs text-destructive">{errors.comisionAmortizacion.message}</p>
+                )}
+              </div>
             </div>
 
             {(tipo === "Variable" || tipo === "Mixta") && (
@@ -471,15 +524,28 @@ export default function HipotecaPage() {
               <KpiMortgage icon={Home} label="Total a pagar" value={money(calculations.summary.totalAPagar, moneda)} />
             </div>
 
+            <PrepaymentSimulator
+              plazoAnios={Number(plazoAnios) || 0}
+              moneda={moneda}
+              fechaInicio={fechaInicioForm ?? null}
+              comisionPct={Number(comisionAmortizacion) || 0}
+              drafts={prepaymentDrafts}
+              onDraftsChange={setPrepaymentDrafts}
+              modo={prepaymentMode}
+              onModoChange={setPrepaymentMode}
+              base={calculations.base}
+              sim={calculations.sim}
+            />
+
             <Card data-tour="hip-amortizacion">
-              <CardHeader><CardTitle>Evolucion de la amortizacion</CardTitle></CardHeader>
+              <CardHeader><CardTitle>Evolucion de la amortizacion{calculations.conAmortizaciones ? " (con tus amortizaciones)" : ""}</CardTitle></CardHeader>
               <CardContent>
                 <AmortizationChart data={calculations.annual} capitalInicial={calculations.summary.capitalPrestado} moneda={moneda} />
               </CardContent>
             </Card>
 
             <Card>
-              <CardHeader><CardTitle>Plan de amortizacion</CardTitle></CardHeader>
+              <CardHeader><CardTitle>Plan de amortizacion{calculations.conAmortizaciones ? " (con tus amortizaciones)" : ""}</CardTitle></CardHeader>
               <CardContent>
                 <Table>
                   <TableHeader>
@@ -547,7 +613,14 @@ function YearRowFragment({ row, moneda, expanded, onToggle }: {
                       </TableCell>
                       <TableCell className="py-1 text-right tabular-nums">{money(m.cuota, moneda)}</TableCell>
                       <TableCell className="py-1 text-right tabular-nums text-destructive/70">{money(m.intereses, moneda)}</TableCell>
-                      <TableCell className="py-1 text-right tabular-nums text-primary">{money(m.amortizacion, moneda)}</TableCell>
+                      <TableCell className="py-1 text-right tabular-nums text-primary">
+                        {money(m.amortizacion, moneda)}
+                        {"amortizacionExtra" in m && Number(m.amortizacionExtra) > 0 && (
+                          <Badge variant="secondary" className="ml-1.5 px-1 py-0 text-[10px] font-normal">
+                            incl. {money(Number(m.amortizacionExtra), moneda)} anticipada
+                          </Badge>
+                        )}
+                      </TableCell>
                       <TableCell className="py-1 text-right tabular-nums text-muted-foreground">{money(m.capitalFinal, moneda)}</TableCell>
                     </TableRow>
                   ))}
